@@ -8,7 +8,7 @@ use indexmap::map::Entry;
 use crate::schema::{
     AnnotatedType, BuiltinType, DefDecl, EnvName, Expr, Field, Function, Import, MapType,
     MeasureType, Quantifier, RecordType, RefinedType, Schema, SchemaVersion, TypeDecl, TypeExpr,
-    TypeKind, type_of_default,
+    TypeKind,
 };
 use crate::value::{BigInt, Decimal, Quantity, SourceId, Span, TypedKind, TypedValue, ValueKind};
 
@@ -206,10 +206,11 @@ impl Parser {
         } else if !is_block_optional && self.peek().kind == TokenKind::Colon {
             self.bump();
             self.parse_field_body(token.span)?
-        } else if !is_block_optional && self.eat_symbol(Symbol::Equals) {
-            self.parse_inferred_field(token.span)?
+        } else if !is_block_optional && self.peek().kind == TokenKind::Symbol(Symbol::Equals) {
+            let kind = SyntaxErrorKind::DataInSchema(name);
+            return Err(SyntaxError::new(kind, token.span));
         } else {
-            return Err(self.unexpected("`:`, `=`, or `{`"));
+            return Err(self.unexpected("`:` or `{`"));
         };
         let ends_with_brace = self.pos > 0 && self.tokens[self.pos - 1].kind == TokenKind::RBrace;
         insert_unique(&mut record.fields, name, field, token.span)?;
@@ -390,30 +391,6 @@ impl Parser {
             name_span,
             predicate,
             ty,
-            ty_inferred: false,
-        })
-    }
-
-    /// The part of `name = <default> where <predicate>` after `=`: a field
-    /// whose type is its default's.
-    fn parse_inferred_field(&mut self, name_span: Span) -> Result<Field, SyntaxError> {
-        let default = self.parse_value()?;
-        let ty = type_of_default(&default).map_err(|reason| {
-            let kind = SyntaxErrorKind::UninferableDefault(reason.to_owned());
-            SyntaxError::new(kind, default.provenance.span)
-        })?;
-        let predicate = if self.eat_keyword(WHERE_KEYWORD) {
-            Some(self.parse_expr()?)
-        } else {
-            None
-        };
-        Ok(Field {
-            default: Some(default),
-            env: None,
-            name_span,
-            predicate,
-            ty,
-            ty_inferred: true,
         })
     }
 
@@ -458,7 +435,6 @@ impl Parser {
             name_span,
             predicate: None,
             ty,
-            ty_inferred: false,
         })
     }
 
@@ -943,7 +919,7 @@ pick: Mode
             panic!("a call of a definition: {predicate:?}");
         };
         assert_eq!((apply.name.as_str(), apply.args.len()), ("fits", 2));
-        let schema = parse("def: Bool\ndef_x = 1").unwrap();
+        let schema = parse("def: Bool\ndef_x: Int = 1").unwrap();
         assert!(schema.root.fields.contains_key("def") && schema.defs.is_empty());
     }
 
@@ -957,61 +933,16 @@ pick: Mode
         );
     }
 
-    fn field_type(text: &str) -> TypeKind {
-        let schema = parse(text).unwrap_or_else(|e| panic!("`{text}`: {e}"));
-        schema.root.fields["x"].ty.kind.clone()
-    }
-
-    fn builtin(builtin: BuiltinType) -> TypeKind {
-        TypeKind::Builtin(builtin)
-    }
-
     #[test]
-    fn test_parse_schema_infers_a_type_from_each_literal_kind() {
-        let cases = [
-            ("x = 3", builtin(BuiltinType::Int)),
-            ("x = 0.5", builtin(BuiltinType::Decimal)),
-            ("x = false", builtin(BuiltinType::Bool)),
-            ("x = \"api\"", builtin(BuiltinType::String)),
-            ("x = 30s", builtin(BuiltinType::Typed(TypedKind::Duration))),
-            ("x = 512MiB", builtin(BuiltinType::Typed(TypedKind::Size))),
-            ("x = 500m", builtin(BuiltinType::Typed(TypedKind::Duration))),
-            ("x = 25%", builtin(BuiltinType::Typed(TypedKind::Measure))),
-        ];
-        for (text, expected) in cases {
-            assert_eq!(field_type(text), expected, "`{text}`");
-        }
-        let TypeKind::List(element) = field_type("x = [\"a\", \"b\"]") else {
-            panic!("a list default gives a list type");
-        };
-        assert_eq!(element.kind, builtin(BuiltinType::String));
-        let TypeKind::Record(record) = field_type("x = { rps = 10, burst = [1] }") else {
-            panic!("an object default gives a record type");
-        };
-        assert_eq!(record.fields.keys().collect::<Vec<_>>(), ["rps", "burst"]);
-    }
-
-    #[test]
-    fn test_parse_schema_keeps_the_default_and_predicate_of_an_untyped_field() {
-        let schema = parse("x = 3 where it >= 0").unwrap();
-        let field = &schema.root.fields["x"];
-        assert!(field.default.is_some() && field.predicate.is_some());
-    }
-
-    #[test]
-    fn test_parse_schema_rejects_defaults_without_one_type() {
-        for text in [
-            "x = []",
-            "x = null",
-            "x = [1, \"a\"]",
-            "x = ${PORT}",
-            "x = [[], [1]]",
-        ] {
+    fn test_parse_schema_rejects_data_and_names_the_field() {
+        for text in ["x = 3", "server { x = \"a\" }", "x = 3 where it > 0"] {
             let error = parse(text).unwrap_err();
-            assert!(
-                matches!(error.kind, SyntaxErrorKind::UninferableDefault(_)),
-                "`{text}`: {error}"
+            assert_eq!(
+                error.kind,
+                SyntaxErrorKind::DataInSchema("x".to_owned()),
+                "`{text}`"
             );
         }
+        assert!(parse("x: Int = 3").is_ok());
     }
 }

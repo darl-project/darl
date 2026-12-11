@@ -210,7 +210,6 @@ mod tests {
                 name_span: Span::default(),
                 predicate: None,
                 ty: field_type,
-                ty_inferred: false,
             },
         );
         record.rest = Some(Box::new(named("D")));

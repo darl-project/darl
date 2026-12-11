@@ -46,8 +46,8 @@ pub const INVALID_UNIT: Code = Code::new(21, "invalid-unit");
 pub const INVALID_UNIT_FACTOR: Code = Code::new(22, "invalid-unit-factor");
 /// An annotation other than `@env`.
 pub const UNKNOWN_ANNOTATION: Code = Code::new(23, "unknown-annotation");
-/// A default from which no type can be inferred.
-pub const UNINFERABLE_DEFAULT: Code = Code::new(24, "uninferable-default");
+/// A value in a schema, written `name = value` where a field needs a type.
+pub const DATA_IN_SCHEMA: Code = Code::new(24, "data-in-schema");
 /// A `#:darl` version that is not `major.minor`.
 pub const INVALID_VERSION: Code = Code::new(25, "invalid-version");
 /// A `#:darl` version newer than the tool reads.
@@ -86,7 +86,7 @@ pub const CODES: &[Code] = &[
     INVALID_UNIT,
     INVALID_UNIT_FACTOR,
     UNKNOWN_ANNOTATION,
-    UNINFERABLE_DEFAULT,
+    DATA_IN_SCHEMA,
     INVALID_VERSION,
     UNSUPPORTED_VERSION,
     MISPLACED_VERSION_DIRECTIVE,

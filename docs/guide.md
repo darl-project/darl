@@ -22,14 +22,14 @@ type Port = Int where 1 <= it <= 65535
 host: IPv4 | String
 port: Port = 8080
 timeout: Duration where it <= 60s
-workers = 4 where it >= 1
+workers: Int = 4 where it >= 1
 mode: enum { fast, safe } = safe
 ```
 
 - `type Port = Int where ...` names a type with a constraint, used like any builtin type.
 - `host: IPv4 | String` accepts an address, or any other string such as a host name.
 - `port: Port = 8080` gives a default, used when the configuration leaves the field out.
-- `workers = 4` leaves out the type, so it is inferred from the default: `Int`.
+- A schema holds no data: every field writes its type, even one with a default, as `workers: Int = 4` does.
 - `where` clauses constrain values, and may read other fields.
 
 Check the schema on its own:

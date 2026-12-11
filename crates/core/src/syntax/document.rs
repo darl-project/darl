@@ -177,7 +177,6 @@ impl InlineTypes {
                     name_span: entry.key.span,
                     predicate: None,
                     ty: TypeExpr::new(TypeKind::Record(open_record()), entry.key.span),
-                    ty_inferred: false,
                 });
                 let TypeKind::Record(record) = &mut field.ty.kind else {
                     unreachable!("the path to a typed entry runs through blocks");
@@ -190,7 +189,6 @@ impl InlineTypes {
                 name_span: entry.key.span,
                 predicate: entry.predicate.clone(),
                 ty: entry.ty.clone(),
-                ty_inferred: false,
             };
             record.fields.insert(name.clone(), field);
         }

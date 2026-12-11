@@ -94,9 +94,9 @@ Error. A unit factor that is not a positive number.
 
 Error. An annotation other than `@env`.
 
-## DRL0024 uninferable-default
+## DRL0024 data-in-schema
 
-Error. A default from which no type can be inferred.
+Error. A schema field written `key = value`, the form of a data entry. A schema holds types, so write the field's type before its default: `retries: Int = 3`.
 
 ## DRL0025 invalid-version
 

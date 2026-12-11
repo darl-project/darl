@@ -152,18 +152,13 @@ fn print_block(printer: &Printer<'_>, name: &str, field: &Field, depth: usize) -
     ))
 }
 
-/// `name: <type> @env("NAME") = <default> where <predicate>`, or
-/// `name = <default> where <predicate>` when the type was not written.
+/// `name: <type> @env("NAME") = <default> where <predicate>`.
 fn print_field(printer: &Printer<'_>, name: &str, field: &Field, depth: usize) -> String {
-    let mut line = if field.ty_inferred {
-        render_key(name)
-    } else {
-        format!(
-            "{}: {}",
-            render_key(name),
-            print_type(printer, &field.ty, depth)
-        )
-    };
+    let mut line = format!(
+        "{}: {}",
+        render_key(name),
+        print_type(printer, &field.ty, depth)
+    );
     if let Some(env) = &field.env {
         line.push_str(&format!(" @env({})", quote_string(&env.name)));
     }
@@ -309,7 +304,7 @@ shards: Int where fits(it, gpus) && it <= max_port()
 tags: {[String]: Int | String} where all(v in it: v != "") && count(k in it: true) <= 8
 sizes: [Int] where sum(it) <= 100 && max(it) - min(it) < 10
 maybe: (Int | Null)?
-retries = 3 where it >= 0
+retries: Int = 3 where it >= 0
 port: Port @env("PORT") = 8080
 limits? {
   env_prefix "LIMIT_"
@@ -347,20 +342,6 @@ routes: [{
             printed,
             "a: Int where 1 <= it < 10\nb: Int where 1 <= it && it < 10\n"
         );
-    }
-
-    #[test]
-    fn test_print_schema_writes_no_type_where_none_was_written() {
-        let text =
-            "retries = 3 where it >= 0\nlimits = { rps = 10 }  # per second\nport: Int = 8080\n";
-        let mut sources = SourceMap::new();
-        let id = sources.add(Source::new("s", Format::Darl, text));
-        let file = parse_schema_file(id, text).unwrap();
-        let options = PrintOptions {
-            comments: collect_schema_comments(&file.schema, &sources),
-            ..PrintOptions::default()
-        };
-        assert_eq!(print_schema(&file.schema, &options), text);
     }
 
     #[test]

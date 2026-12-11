@@ -4,7 +4,6 @@
 //! # Architecture
 //!
 //! - `types`: schemas, records, fields, and type expressions
-//! - `inference`: type inference for fields written `name = value`
 //! - `imports`: schemas linked from several files
 //! - `expr`: the predicate language used by `where` clauses
 //! - `defs`: definitions, and expanding the calls of them
@@ -15,7 +14,6 @@
 mod defs;
 mod expr;
 mod imports;
-mod inference;
 mod prelude;
 mod types;
 mod visit;
@@ -27,7 +25,6 @@ pub use expr::{
     QuantifiedExpr, Quantifier, Reference, ReferenceBase, UnaryExpr, UnaryOp,
 };
 pub use imports::{Import, SpanOrigin};
-pub use inference::type_of_default;
 pub use prelude::{prelude_names, prelude_type};
 pub use types::{
     AnnotatedType, BuiltinType, DefDecl, EnvName, Field, MapType, MeasureType, RecordType,

@@ -295,7 +295,6 @@ impl Validator<'_> {
             name_span: field.name_span,
             predicate: None,
             ty: field.ty.clone(),
-            ty_inferred: false,
         };
         record
             .fields
@@ -659,14 +658,14 @@ mod tests {
     #[test]
     fn test_validate_schema_checks_definitions_and_their_calls() {
         let fits = "def fits(part, whole) = part > 0 && whole % part == 0\n";
-        assert!(codes(&format!("{fits}n = 8\nx: Int where fits(it, n)")).is_empty());
+        assert!(codes(&format!("{fits}n: Int = 8\nx: Int where fits(it, n)")).is_empty());
         assert_eq!(codes("x: Int where evn(it)"), ["DRL0019"]);
         assert_eq!(codes(&format!("{fits}x: Int where fits(it)")), ["DRL0020"]);
         // A body reads only its parameters and the items it names.
         assert!(codes("def ok(xs, cap) = all(x in xs: x < cap)").is_empty());
         assert_eq!(codes("def bad(n) = n < it"), ["DRL2112"]);
         assert_eq!(codes("def bad(n) = n < parent.cap"), ["DRL2112"]);
-        assert_eq!(codes("cap = 1\ndef bad(n) = n < cap"), ["DRL2112"]);
+        assert_eq!(codes("cap: Int = 1\ndef bad(n) = n < cap"), ["DRL2112"]);
         // A path into a parameter needs a name or a path as the argument.
         let fast = "def fast(r) = r.timeout < 5s\nserver { timeout: Duration }\n";
         assert!(codes(&format!("{fast}x: Int where fast(server)")).is_empty());

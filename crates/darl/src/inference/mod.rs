@@ -137,7 +137,6 @@ fn infer_record(object: &ObjectShape) -> RecordType {
             name_span: Span::default(),
             predicate: None,
             ty,
-            ty_inferred: false,
         };
         record.fields.insert(key.clone(), field);
     }

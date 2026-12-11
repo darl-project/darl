@@ -424,7 +424,6 @@ mod tests {
                 name_span: Span::default(),
                 predicate: Some(predicate),
                 ty,
-                ty_inferred: false,
             },
         );
         schema

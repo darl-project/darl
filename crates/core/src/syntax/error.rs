@@ -9,12 +9,12 @@ use crate::diagnostic::{Code, Diagnostic, Label, Severity};
 use crate::value::{SourceId, Span};
 
 use super::codes::{
-    BLOCK_IN_INLINE_OBJECT, BUILTIN_REDECLARED, DECLARATION_NOT_AT_TOP, DEFAULT_ON_OPTIONAL_FIELD,
-    DUPLICATE_KEY, EMPTY_SCHEMA_DIRECTIVE, HOLE_IN_KEY, INVALID_ESCAPE, INVALID_HOLE,
-    INVALID_LITERAL, INVALID_SCHEMA_VERSION, INVALID_UNIT, INVALID_UNIT_FACTOR, INVALID_VERSION,
-    MISPLACED_SCHEMA_DIRECTIVE, MISPLACED_VERSION_DIRECTIVE, MULTILINE_STRING_INDENT,
-    MULTILINE_STRING_START, NUMBER_OUT_OF_RANGE, TYPE_IN_LIST, TYPE_IN_TYPED_VALUE,
-    UNEXPECTED_CHAR, UNEXPECTED_TOKEN, UNINFERABLE_DEFAULT, UNKNOWN_ANNOTATION, UNKNOWN_DIRECTIVE,
+    BLOCK_IN_INLINE_OBJECT, BUILTIN_REDECLARED, DATA_IN_SCHEMA, DECLARATION_NOT_AT_TOP,
+    DEFAULT_ON_OPTIONAL_FIELD, DUPLICATE_KEY, EMPTY_SCHEMA_DIRECTIVE, HOLE_IN_KEY, INVALID_ESCAPE,
+    INVALID_HOLE, INVALID_LITERAL, INVALID_SCHEMA_VERSION, INVALID_UNIT, INVALID_UNIT_FACTOR,
+    INVALID_VERSION, MISPLACED_SCHEMA_DIRECTIVE, MISPLACED_VERSION_DIRECTIVE,
+    MULTILINE_STRING_INDENT, MULTILINE_STRING_START, NUMBER_OUT_OF_RANGE, TYPE_IN_LIST,
+    TYPE_IN_TYPED_VALUE, UNEXPECTED_CHAR, UNEXPECTED_TOKEN, UNKNOWN_ANNOTATION, UNKNOWN_DIRECTIVE,
     UNSUPPORTED_VERSION, UNTERMINATED_HOLE, UNTERMINATED_STRING,
 };
 
@@ -37,6 +37,8 @@ pub enum SyntaxErrorKind {
     BlockInInlineObject,
     #[error("`{0}` is builtin and cannot be redeclared")]
     BuiltinRedeclared(String),
+    #[error("a schema holds types, not data; write `{0}: <type> = <default>`")]
+    DataInSchema(String),
     #[error("`{0}` declarations are only allowed at the top of a schema")]
     DeclarationNotAtTop(String),
     #[error("an optional field cannot also have a default; drop the `?` or the default")]
@@ -93,8 +95,6 @@ pub enum SyntaxErrorKind {
     TypeInList,
     #[error("a type cannot be written inside a typed entry's value; its type describes the value")]
     TypeInTypedValue,
-    #[error("cannot infer a type from this default: {0}; write the type, as in `name: T = value`")]
-    UninferableDefault(String),
     #[error("unterminated hole; expected `}}` on the same line")]
     UnterminatedHole,
     #[error("unknown annotation `@{0}`; the only annotation is `@env(\"NAME\")`")]
@@ -177,7 +177,7 @@ impl SyntaxErrorKind {
             Self::InvalidUnit(_) => INVALID_UNIT,
             Self::InvalidUnitFactor => INVALID_UNIT_FACTOR,
             Self::UnknownAnnotation(_) => UNKNOWN_ANNOTATION,
-            Self::UninferableDefault(_) => UNINFERABLE_DEFAULT,
+            Self::DataInSchema(_) => DATA_IN_SCHEMA,
             Self::InvalidVersion(_) => INVALID_VERSION,
             Self::UnsupportedVersion(..) => UNSUPPORTED_VERSION,
             Self::MisplacedVersionDirective => MISPLACED_VERSION_DIRECTIVE,

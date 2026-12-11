@@ -81,9 +81,6 @@ pub struct Field {
     /// May refer to sibling fields; checked after the whole record.
     pub predicate: Option<Expr>,
     pub ty: TypeExpr,
-    /// The type was not written: it is the type of `default`, as in
-    /// `retries = 3`, so a printer writes the field back without one.
-    pub ty_inferred: bool,
 }
 
 /// An environment variable name or prefix, as written in the schema.

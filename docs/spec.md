@@ -419,7 +419,7 @@ modes = [fast, safe]      # a list of symbols
 - An enum accepts a symbol by its name ([section 4.8.5](#485-enums)), and `Ident` accepts any symbol, since a symbol is identifier-shaped. `String` rejects one (`DRL2002`), with the quoted form suggested, so free text is always quoted.
 - An enum also accepts a string with a member's name, since JSON, YAML, TOML, and KDL have no symbols; the checked value is the symbol.
 - In a predicate a bare word is a name, so a symbol is compared with a string literal: a symbol equals the string that spells it, and `mode == "fast"` holds when `mode` is the symbol `fast` ([section 5.6](#56-comparison)).
-- In plain JSON a symbol is a string. A field whose type is inferred cannot take a symbol default, since one name does not say which others are allowed (`DRL0024`, [section 4.5](#45-type-inference)): write the enum, as in `mode: enum { fast, safe } = fast`.
+- In plain JSON a symbol is a string.
 - `true`, `false`, and `null` are keywords, not symbols; a symbol with one of these names cannot be written.
 - A symbol may start with `-`, such as `-inf`; only `Inf` reads such a symbol ([section 2.3.4](#234-infinity)), and every other type rejects it.
 
@@ -442,7 +442,7 @@ Two families of units have a meaning in every schema:
 | Size     | `B`, `kB`, `MB`, `GB`, `TB` (powers of 1000) |
 |          | `KiB`, `MiB`, `GiB`, `TiB` (powers of 1024)  |
 
-These are the default units. Where a quantity needs a meaning and nothing decides one, a duration unit is read as a duration, then a size unit as a size; any other unit has no default meaning. So `500m` defaults to 500 minutes. The default units apply to fields whose type comes from a quantity default ([section 4.5](#45-type-inference)) and to predicate literals compared with nothing that decides ([section 5.8](#58-quantity-literals)).
+These are the default units. Where a quantity needs a meaning and nothing decides one, a duration unit is read as a duration, then a size unit as a size; any other unit has no default meaning. So `500m` defaults to 500 minutes. The default units apply to predicate literals compared with nothing that decides ([section 5.8](#58-quantity-literals)).
 
 A Duration or Size keeps the amount and unit it was written with, so `90s` stays `90s`; it is ordered by its exact value in nanoseconds or bytes.
 
@@ -838,7 +838,7 @@ A schema describes the configurations it accepts. This chapter defines the schem
 
 ### 4.1 Schema files
 
-A schema file is Darl text in which operator tokens are used throughout ([section 1.9](#19-operators)). Comments, strings, numbers, quantities, and separators are as in data files. A schema file has no `#:schema` directive (`DRL0013`).
+A schema file is Darl text in which operator tokens are used throughout ([section 1.9](#19-operators)). Its name ends in `.schema.darl`, as in `server.schema.darl`. A tool that must tell the two kinds apart, such as a formatter or an editor, reads a `.darl` file as a schema by that name and as data otherwise. Comments, strings, numbers, quantities, and separators are as in data files. A schema file has no `#:schema` directive (`DRL0013`).
 
 The top level of a schema is a record: the record a configuration must match unless the check names another type for the whole document ([section 6.1](#61-conformance)). It may also hold `type` and `def` declarations, in any order. A type may be used before it is declared.
 
@@ -875,8 +875,6 @@ import       ::= "import" string                             (* top level only *
 type_decl    ::= "type" ident "=" type ("where" expr)?        (* top level only *)
 def_decl     ::= "def" ident "(" (ident ("," ident)*)? ")" "=" expr (* top level only *)
 field        ::= key ":" type env? ("=" value)? ("where" expr)?
-               | key "=" value ("where" expr)?
-                 (* type inferred from the default *)
 env          ::= "@" "env" "(" string ")"
 record_block ::= key "?"? "{" record_items "}"
 rest         ::= "..." (":" type)?
@@ -1012,38 +1010,22 @@ x: Int? = 1                # DRL0017
 
 `where expr` after a field is a field predicate. It may read the field's value as `it`, sibling fields by name, and other locations through `parent` and `root` ([section 5.4](#54-references)). Field predicates are evaluated after the whole configuration has been checked for types ([section 6.9](#69-predicates)).
 
-### 4.5 Type inference
+### 4.5 No data in schemas
 
-A field may leave out its type, written `name = value`, and its type is inferred from the default. A `where` clause may follow.
-
-Inference is local: a field's type comes from its own default alone, with no unification and nothing inferred from other fields or from how the field is used. It gives a type only where the literal fixes one, so it never infers an enum, a union, an optional, a map, a named type, or a refinement; those are written.
-
-| Default              | Type                                              |
-|----------------------|---------------------------------------------------|
-| `true`, `false`      | `Bool`                                            |
-| integer              | `Int`                                             |
-| decimal              | `Decimal`                                         |
-| string               | `String`                                          |
-| quantity             | `Duration`, else `Size`, else `Quantity`          |
-| non-empty list       | a list of the items' type, which must be the same |
-| inline object        | a record of the members' types, each required     |
-
-A quantity default is read with the default units ([section 2.5](#25-quantities)), so `timeout = 30s` is a `Duration` and `cpu = 500m` is a `Duration` of 500 minutes. Write the type for any other reading: `cpu: K8sCpu = 500m`.
+A schema holds types, defaults, and constraints, never configuration values. Every field writes its type, so `key = value`, the form of a data entry, is `DRL0024` in a schema, naming the field. A default comes after the type:
 
 ```text
-retries = 3 where it >= 0
-timeout = 30s
-tags = ["a", "b"]
-limits = { rps = 10 }
+retries: Int = 3 where it >= 0
+timeout: Duration = 30s
+tags: [String] = ["a", "b"]
+limits: { rps: Int } = { rps = 10 }
 ```
-
-A default with no single type is `DRL0024`: a symbol, an empty list, `null`, a list whose items have different types, or a hole or template.
 
 ```text
-tags = []                  # DRL0024: an empty list has no element type
-nothing = null             # DRL0024
-mode = fast                # DRL0024: write mode: enum { fast, safe } = fast
+retries = 3                # DRL0024: write retries: <type> = <default>
 ```
+
+So a line shows what it is without its file: `:` begins a field of a schema, or a typed entry of a data file ([section 3.9](#39-types-in-a-document)), and `key = value` is always data.
 
 ### 4.6 Closed records and rest clauses
 
@@ -1850,7 +1832,7 @@ All codes are errors except `DRL5001`, which is info, and `DRL0028`, `DRL2111`, 
 | `DRL0021` | an invalid unit in `Quantity units`                                     |
 | `DRL0022` | a unit factor that is not a positive number                             |
 | `DRL0023` | an annotation other than `@env`                                         |
-| `DRL0024` | a default from which no type can be inferred                            |
+| `DRL0024` | data in a schema: a field written `key = value`, with no type           |
 | `DRL0025` | a `#:darl` version that is not `major.minor`                            |
 | `DRL0026` | a `#:darl` version the tool does not read                               |
 | `DRL0027` | a `#:darl` directive after `#:schema` or an item                        |
@@ -2012,3 +1994,4 @@ Each item records a choice a reader might expect to go the other way, and names 
 22. **No parameters.** A value supplied when checking is a field whose value is a hole ([section 6.7](#67-values-supplied-when-checking)), so one mechanism, holes, covers it; predicates read one namespace, the fields; and besides `version` and `import`, `type` and `def` are the only top-level declarations.
 23. **References in holes.** A reference hole is written `${root.path}`, with the same `root.` that starts an absolute reference in predicates ([section 5.4](#54-references)), so one spelling names a location everywhere, and `@` is left to annotations. Because a hole name cannot start with `root` or `parent`, references relative to the hole, such as `${parent.port}`, can arrive later as a form that is an error today.
 24. **`=` for values, `:` for types.** Each sign has one meaning in every file: `:` starts a type and `=` starts a value, so a data entry `port = 8080`, a schema field `port: Int = 8080`, and a typed entry in a data file share one form, and no lookahead tells a typed entry from a plain one ([sections 3.2 and 3.9](#32-entries)). Unit factors are values, so `Quantity units { m = 0.001 }` uses `=` too, while map types `{[String]: Int}` keep `:` because both sides are types.
+25. **Schema files hold no data.** A schema field always writes its type, so `key = value` means data in every file, and a schema is named `.schema.darl` rather than given an extension of its own: one language and one grammar serve both kinds of file, and the name and the content each say which kind a file is ([sections 4.1 and 4.5](#41-schema-files)).

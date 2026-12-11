@@ -560,9 +560,7 @@ impl<'t> VisitType<'t> for TypeComments<'_, '_> {
             end,
             closes_alone,
         );
-        if !field.ty_inferred {
-            self.visit_type(&field.ty);
-        }
+        self.visit_type(&field.ty);
         if let Some(default) = &field.default {
             self.collector.walk(default);
         }
