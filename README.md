@@ -4,6 +4,24 @@ Darl is a typed data representation language, where types are schemas. It checks
 
 > **Status:** experimental. The `darl` tool is version 0.1.0 and implements version 0.1.0 of the language; both may still change in incompatible ways before 1.0.
 
+## Why Darl
+
+Configuration is the input every program trusts and few programs check. A misspelled key is silently ignored. A value that is valid on its own breaks in combination with others: eight-way tensor parallelism, four pipeline stages, two data replicas, and a world size of 63. The failure shows up at runtime, sometimes hours into a job, and the error names the code that read the value, not the line that wrote it.
+
+The usual answers each cover part of this:
+
+- **Data formats** such as JSON, YAML, TOML, and KDL say how data is written, not what it means. YAML even guesses: `country: no` reads as `false`.
+- **JSON Schema** checks the shape of a document, but cannot say that one field is the product of three others, and its errors are paths into a tree rather than lines in a file.
+- **Configuration languages** such as CUE, Pkl, Dhall, and Jsonnet are built for writing configuration in them, so adopting one means rewriting the files you have, and reading a value can mean evaluating code.
+- **Validation in application code** runs only after the program starts, is written again for every language that reads the file, and loses the line each value came from.
+
+Darl is a schema language for the files you already have:
+
+- **Check, don't migrate.** One schema checks JSON, TOML, YAML, KDL, environment variables, and Darl's own syntax. Adopting Darl changes no configuration file.
+- **Constraints are types.** `Int where it == tensor * pipeline * data` is a type, so relations between fields are checked along with their shapes, and an error lists every value it read.
+- **Data stays data.** Configuration has no functions, loops, or recursion, and a schema's `def` only names an expression. Checking always ends, and a constraint that waits for a value supplied at deploy time can be handed to an SMT solver.
+- **One checker in every language.** The command, the language server, and bindings for twenty languages share one implementation, so an application loading its configuration reports the same errors, at the same lines, as CI does.
+
 ## Example
 
 A schema declares types and the constraints between fields:
