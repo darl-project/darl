@@ -51,6 +51,12 @@ pub const HYPHENATED_NAME: Code = Code::new(2111, "hyphenated-name");
 pub const DEF_READS_CALL_SITE: Code = Code::new(2112, "def-reads-call-site");
 /// Definitions that use themselves, directly or through others.
 pub const DEF_RECURSIVE: Code = Code::new(2113, "def-recursive");
+/// A key of the metadata schema whose value has another type, such as
+/// `deprecated = "yes"`.
+pub const METADATA_MISMATCH: Code = Code::new(2114, "metadata-mismatch");
+/// A metadata key a near miss of a key of the metadata schema, such as
+/// `descripton`; a warning.
+pub const METADATA_KEY_MISSPELLED: Code = Code::new(2115, "metadata-key-misspelled");
 /// A constraint or type that waits for an unbound parameter or hole.
 pub const DEFERRED: Code = Code::new(5001, "deferred");
 /// A binding that no `${NAME}` hole reads.
@@ -104,6 +110,8 @@ pub const CODES: &[Code] = &[
     HYPHENATED_NAME,
     DEF_READS_CALL_SITE,
     DEF_RECURSIVE,
+    METADATA_MISMATCH,
+    METADATA_KEY_MISSPELLED,
     UNSAFE_INTEGER,
     PLAIN_SECRET,
     KIND_CHANGED,

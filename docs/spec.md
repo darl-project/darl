@@ -872,10 +872,11 @@ record_item  ::= version | import | type_decl | def_decl | field | record_block
                | env_prefix
 version      ::= "version" string                            (* top level only *)
 import       ::= "import" string                             (* top level only *)
-type_decl    ::= "type" ident "=" type ("where" expr)?        (* top level only *)
+type_decl    ::= "type" ident "=" type metadata? ("where" expr)? (* top level only *)
 def_decl     ::= "def" ident "(" (ident ("," ident)*)? ")" "=" expr (* top level only *)
-field        ::= key ":" type env? ("=" value)? ("where" expr)?
+field        ::= key ":" type (env | metadata)* ("=" value)? ("where" expr)?
 env          ::= "@" "env" "(" string ")"
+metadata     ::= "@" "metadata" object
 record_block ::= key "?"? "{" record_items "}"
 rest         ::= "..." (":" type)?
 env_prefix   ::= "env_prefix" string
@@ -891,14 +892,15 @@ members      ::= NL* ((ident | string) ("," | NL)? NL*)*
 
 - `key` is as in data files: an identifier, a quoted string, or a raw string. `value` is a Darl data value ([section 3.1](#31-document-structure)). `expr` is a predicate ([Predicates](#5-predicates)); it ends at the end of its line.
 - `sep` is a comma or a newline. As in documents, no separator is needed after an item whose last token is `}`, such as a record block or a field whose type is an inline record. `x: Int? y: Int` needs a separator, since it ends in `?`.
-- The parts of a field come in the order shown: type, `@env`, default, `where`. `port: Int where it > 5 = 3` is `DRL0013`.
-- `annotation` is as in data files. Before a type it annotates the type ([section 4.8.9](#489-annotated-types)); after a field's type, `@env(...)` is a field annotation ([section 4.11](#411-environment-variables)). Position alone tells them apart.
+- The parts of a field come in the order shown: type, annotations, default, `where`. `port: Int where it > 5 = 3` is `DRL0013`. The annotations `@env(...)` and `@metadata { ... }` come in either order, each at most once (`DRL0002`), and start on the line of the type.
+- `annotation` is as in data files. Before a type it annotates the type ([section 4.8.9](#489-annotated-types)); after a field's type, `@env(...)` and `@metadata { ... }` are field annotations ([section 4.11](#411-environment-variables), [section 4.4.5](#445-metadata)). Position alone tells them apart.
+- `object` is an inline object ([section 3.6](#36-inline-objects)); newlines may separate its entries, so metadata may span lines.
 
 ### 4.3 Declarations
 
 #### 4.3.1 Type declarations
 
-`type Name = T` declares the named type `Name`. A `where` clause after the type refines it ([section 4.8.7](#487-refinements)). Each name is declared once (`DRL0002`), and a builtin type cannot be redeclared (`DRL0016`). A schema's own declaration takes precedence over a prelude type of the same name ([section 4.10.2](#4102-the-prelude)).
+`type Name = T` declares the named type `Name`. A `where` clause after the type refines it ([section 4.8.7](#487-refinements)). `@metadata { ... }` between the type and its `where` describes the type ([section 4.4.5](#445-metadata)); `@env` is a field's alone (`DRL0023`). Each name is declared once (`DRL0002`), and a builtin type cannot be redeclared (`DRL0016`). A schema's own declaration takes precedence over a prelude type of the same name ([section 4.10.2](#4102-the-prelude)).
 
 ```text
 type Port = Int where 1 <= it <= 65535
@@ -1010,6 +1012,39 @@ x: Int? = 1                # DRL0017
 
 `where expr` after a field is a field predicate. It may read the field's value as `it`, sibling fields by name, and other locations through `parent` and `root` ([section 5.4](#54-references)). Field predicates are evaluated after the whole configuration has been checked for types ([section 6.9](#69-predicates)).
 
+#### 4.4.5 Metadata
+
+`@metadata { ... }` after a field's type, or after a declared type before its `where`, says what the field or type is for people and tools: a description, examples, whether it is deprecated. Checking a configuration never reads it. Its value is an inline object of data values.
+
+```text
+type NonEmpty = String @metadata { description = "Text with something in it." } where len(it) > 0
+
+goal: NonEmpty @metadata { description = "What to do.", examples = ["rename foo"] }
+
+context: String? @metadata {
+  description = """
+    What the caller knows that the code does not say.
+    Several lines are fine.
+    """
+}
+```
+
+The metadata is checked when the schema is validated, against this schema, whose keys are named as JSON Schema names them:
+
+```text
+title: String?
+description: String?
+examples: [Any]?
+deprecated: Bool?
+readOnly: Bool?
+writeOnly: Bool?
+...
+```
+
+- A key of this schema with a value of another type, such as `deprecated = "yes"`, is `DRL2114`.
+- Any other key is allowed and left to the tool that reads it. One that is a near miss of a key of this schema, such as `descripton`, is the warning `DRL2115`, which suggests the key.
+- A record block takes no metadata, as it takes no `@env` ([section 4.7](#47-record-blocks)); write `name: { items } @metadata { ... }`.
+
 ### 4.5 No data in schemas
 
 A schema holds types, defaults, and constraints, never configuration values. Every field writes its type, so `key = value`, the form of a data entry, is `DRL0024` in a schema, naming the field. A default comes after the type:
@@ -1042,7 +1077,7 @@ server {
 
 ### 4.7 Record blocks
 
-`name { items }` declares a field whose type is the record of those items. It is the same as `name: { items }`. `name? { items }` declares an optional record field. A record block has no default, `@env`, or `where` clause; write `name: { items } = value` or `name: { items } where expr` for those.
+`name { items }` declares a field whose type is the record of those items. It is the same as `name: { items }`. `name? { items }` declares an optional record field. A record block has no default, annotation, or `where` clause; write `name: { items } = value`, `name: { items } @metadata { ... }`, or `name: { items } where expr` for those.
 
 ```text
 limits? { rps: Int, ... }
@@ -1181,7 +1216,7 @@ Every schema can use these quantity types without declaring them. A schema's own
 
 A schema can claim environment variables for fields. A checking tool may read the claimed variables as a layer of the configuration; without such a request the environment is never read. How variables become values is up to the tool that reads them.
 
-- `@env("NAME")` after a field's type claims the variable `NAME`; its value lands at that field's path. `@env` is the only field annotation: any other name in that position is `DRL0023`.
+- `@env("NAME")` after a field's type claims the variable `NAME`; its value lands at that field's path. `@env` and `@metadata` are the only field annotations: any other name in that position is `DRL0023`.
 - `env_prefix "P_"` in a record claims, for each field of that record whose type is not a record, the variable named by the prefix and the field name in upper case with `-` written as `_`. So `ib-disable` under `env_prefix "NCCL_"` claims `NCCL_IB_DISABLE`. A field's own `@env` takes precedence. A record has at most one `env_prefix` (`DRL0002`). A variable under a claimed prefix that no field claims is an error of the environment translation.
 - Claims follow nested records, through type names, optionals, and refinements, but not lists, maps, or unions, whose paths depend on the data. A prefix applies to the fields of its own record only, not to nested records.
 - Variables are strings. Against `Int` and `Bool` they get extra readings ([section 6.4](#64-guided-readings)).
@@ -1217,6 +1252,8 @@ These words have a meaning in some positions of a schema. Outside those position
 | `units`            | follows `Quantity` to start a units list                  |
 | `env_prefix`       | starts a prefix claim, when a string follows              |
 | `env`              | the field annotation `@env(...)` after a field's type     |
+| `metadata`         | the annotation `@metadata { ... }` after a field's or a   |
+|                    | declared type                                             |
 | `where`            | starts a predicate after a type or default                |
 | `it`               | the constrained value in predicates                       |
 | `parent`, `root`   | start references in predicates; `root.` starts a          |
@@ -1251,6 +1288,10 @@ A schema is validated once, before any configuration is checked. A schema with a
 | `DRL2112` | a definition reading what only a call site has, or a parameter's path  |
 |           | into an argument that has none                                         |
 | `DRL2113` | definitions that use themselves, directly or through others            |
+| `DRL2114` | `@metadata` whose key of the metadata schema has a value of another    |
+|           | type                                                                   |
+| `DRL2115` | a `@metadata` key that is a near miss of a key of the metadata schema  |
+|           | (warning)                                                              |
 
 A field predicate's bare names are checked against the record's fields; in a record with a rest clause any name is accepted. References through `parent` and `root` are checked against the data when the predicate runs.
 
@@ -1803,14 +1844,15 @@ Every diagnostic has a code `DRL` followed by four digits, and a short name, suc
 | `DRL7nnn` | a host program's types cannot take a value the schema accepted; |
 |           | defined by each library binding, such as `darl::serde`     |
 
-All codes are errors except `DRL5001`, which is info, and `DRL0028`, `DRL2111`, and the `DRL30nn` codes, which are warnings. Only errors make a configuration fail to conform.
+All codes are errors except `DRL5001`, which is info, and `DRL0028`, `DRL2111`, `DRL2115`, and the `DRL30nn` codes, which are warnings. Only errors make a configuration fail to conform.
 
 #### 6.12.2 Syntax
 
 | Code      | Meaning                                                                 |
 |-----------|-------------------------------------------------------------------------|
 | `DRL0001` | a block inside an inline object                                         |
-| `DRL0002` | a duplicate key, label, declaration, unit, rest clause, or `env_prefix` |
+| `DRL0002` | a duplicate key, label, declaration, unit, rest clause, `env_prefix`,   |
+|           | or field annotation                                                     |
 | `DRL0003` | `#:schema` without a path                                               |
 | `DRL0004` | a hole in a key or dotted path                                          |
 | `DRL0005` | an invalid escape sequence                                              |
@@ -1831,7 +1873,8 @@ All codes are errors except `DRL5001`, which is info, and `DRL0028`, `DRL2111`, 
 | `DRL0020` | a function or definition called with the wrong number of arguments      |
 | `DRL0021` | an invalid unit in `Quantity units`                                     |
 | `DRL0022` | a unit factor that is not a positive number                             |
-| `DRL0023` | an annotation other than `@env`                                         |
+| `DRL0023` | a field annotation other than `@env` or `@metadata`, or `@env` on a     |
+|           | declared type                                                           |
 | `DRL0024` | data in a schema: a field written `key = value`, with no type           |
 | `DRL0025` | a `#:darl` version that is not `major.minor`                            |
 | `DRL0026` | a `#:darl` version the tool does not read                               |
@@ -1868,6 +1911,9 @@ All codes are errors except `DRL5001`, which is info, and `DRL0028`, `DRL2111`, 
 | `DRL2112` | a definition reading what only a call site has, or a parameter's path   |
 |           | into an argument that has none                                          |
 | `DRL2113` | definitions that use themselves, directly or through others             |
+| `DRL2114` | `@metadata` whose key of the metadata schema has a value of another     |
+|           | type                                                                    |
+| `DRL2115` | a `@metadata` key that is a near miss of a key of the metadata schema   |
 
 #### 6.12.4 Limits and holes
 

@@ -13,11 +13,14 @@
 //! cargo add darl --no-default-features --features load
 //! ```
 //!
-//! The `protocol` and `serde` features turn on the modules of the same
-//! names in `darl-core`.
+//! The `json-schema` feature adds `json_schema`, a schema written as JSON
+//! Schema, as `darl json-schema` writes it. The `protocol` and `serde`
+//! features turn on the modules of the same names in `darl-core`.
 
 #[doc(inline)]
 pub use darl_core::*;
 
+#[cfg(feature = "json-schema")]
+pub mod json_schema;
 #[cfg(feature = "load")]
 pub mod load;

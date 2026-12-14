@@ -2,7 +2,7 @@
 //! with record-typed fields as blocks.
 
 use crate::schema::{
-    BuiltinType, DefDecl, Field, RecordType, Schema, TypeDecl, TypeExpr, TypeKind,
+    BuiltinType, DefDecl, Field, Metadata, RecordType, Schema, TypeDecl, TypeExpr, TypeKind,
 };
 use crate::value::Span;
 
@@ -15,6 +15,7 @@ use super::{
 // Constants
 // ========================================================================
 
+const METADATA_ANNOTATION: &str = "metadata";
 const REST: &str = "...";
 
 // ========================================================================
@@ -42,10 +43,7 @@ pub fn print_schema(schema: &Schema, options: &PrintOptions) -> String {
     let types = schema
         .types
         .iter()
-        .map(|(name, TypeDecl { name_span, ty })| {
-            let text = format!("type {name} = {}\n", print_type(&printer, ty, 0));
-            line(text, *name_span)
-        });
+        .map(|(name, decl)| line(print_type_decl(&printer, name, decl), decl.name_span));
     let defs = schema.defs.iter().map(
         |(
             name,
@@ -127,7 +125,10 @@ fn print_items(printer: &Printer<'_>, record: &RecordType, depth: usize) -> Stri
 
 /// `name { ... }` or `name? { ... }` for a field that is only a record.
 fn print_block(printer: &Printer<'_>, name: &str, field: &Field, depth: usize) -> Option<String> {
-    let is_plain = field.default.is_none() && field.predicate.is_none() && field.env.is_none();
+    let is_plain = field.default.is_none()
+        && field.predicate.is_none()
+        && field.env.is_none()
+        && field.metadata.is_none();
     if !is_plain {
         return None;
     }
@@ -152,7 +153,29 @@ fn print_block(printer: &Printer<'_>, name: &str, field: &Field, depth: usize) -
     ))
 }
 
-/// `name: <type> @env("NAME") = <default> where <predicate>`.
+/// `type Name = <type> @metadata { ... } where <predicate>`, the
+/// metadata between a refinement's base and its `where`.
+fn print_type_decl(printer: &Printer<'_>, name: &str, decl: &TypeDecl) -> String {
+    let mut line = format!("type {name} = ");
+    let Some(metadata) = &decl.metadata else {
+        line.push_str(&print_type(printer, &decl.ty, 0));
+        return line + "\n";
+    };
+    let (base, predicate) = if let TypeKind::Refined(refined) = &decl.ty.kind {
+        (&*refined.base, Some(&refined.predicate))
+    } else {
+        (&decl.ty, None)
+    };
+    line.push_str(&print_type(printer, base, 0));
+    push_metadata(printer, &mut line, metadata, 0);
+    if let Some(predicate) = predicate {
+        line.push_str(&format!(" where {}", print_expr(predicate)));
+    }
+    line + "\n"
+}
+
+/// `name: <type> @env("NAME") @metadata { ... } = <default> where
+/// <predicate>`.
 fn print_field(printer: &Printer<'_>, name: &str, field: &Field, depth: usize) -> String {
     let mut line = format!(
         "{}: {}",
@@ -162,16 +185,31 @@ fn print_field(printer: &Printer<'_>, name: &str, field: &Field, depth: usize) -
     if let Some(env) = &field.env {
         line.push_str(&format!(" @env({})", quote_string(&env.name)));
     }
+    if let Some(metadata) = &field.metadata {
+        push_metadata(printer, &mut line, metadata, depth);
+    }
     if let Some(default) = &field.default {
         line.push_str(&format!(
             " = {}",
-            printer.render_value(default, depth, line.len())
+            printer.render_value(default, depth, last_line_width(&line))
         ));
     }
     if let Some(predicate) = &field.predicate {
         line.push_str(&format!(" where {}", print_expr(predicate)));
     }
     line
+}
+
+/// ` @metadata { ... }`, spread over lines when it does not fit on `line`.
+fn push_metadata(printer: &Printer<'_>, line: &mut String, metadata: &Metadata, depth: usize) {
+    line.push_str(&format!(" {ANNOTATION_SIGN}{METADATA_ANNOTATION} "));
+    let value = printer.render_value(&metadata.value, depth, last_line_width(line));
+    line.push_str(&value);
+}
+
+/// How far the last line of `text` reaches.
+fn last_line_width(text: &str) -> usize {
+    text.len() - text.rfind('\n').map_or(0, |newline| newline + 1)
 }
 
 /// `ty` as schema text on one line where it fits; an inline record
@@ -333,6 +371,38 @@ routes: [{
                 "printing is not stable:\n{printed}"
             );
         }
+    }
+
+    #[test]
+    fn test_print_schema_round_trips_metadata() {
+        let text = "\
+type NonEmpty = String @metadata { description = \"Not empty.\" } where len(it) > 0
+
+goal: NonEmpty @metadata { description = \"What to do.\", examples = [\"rename foo\"] }
+context: String? @metadata {
+    description = \"\"\"
+        What the caller knows that the code does not say.
+        Several lines are fine.
+        \"\"\"
+}
+port: Int @env(\"PORT\") @metadata { deprecated = true } = 80 where it > 0
+";
+        let printed = reprint(text);
+        assert_eq!(reprint(&printed), printed);
+        assert!(
+            printed.contains("context: String? @metadata {\n    description = \"\"\"\n"),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                "port: Int @env(\"PORT\") @metadata { deprecated = true } = 80 where it > 0"
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.starts_with(text.lines().next().unwrap()),
+            "{printed}"
+        );
     }
 
     #[test]

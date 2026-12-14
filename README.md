@@ -109,7 +109,7 @@ Darl's syntax stays small: addresses, versions, and dates are strings that the s
 cargo install darl
 ```
 
-From Rust, `cargo add darl --no-default-features` adds the library without the command.
+From Rust, `cargo add darl --no-default-features` adds the library without the command. Its `load` feature reads JSON, TOML, YAML, and KDL files as the command does, and checks a `serde_json::Value` a program holds against a schema loaded once (`darl::load::check_json`); its `json-schema` feature writes a schema as JSON Schema (`darl::json_schema::to_json_schema`, or `to_json_schema_with` and `JsonSchemaOptions::TOOL` for the input schema of a language model's tool, with named types in place and each field's `@metadata` description). `darl::diagnostic::render_compact` prints a diagnostic on one line, for programs and language models.
 
 ## Commands
 

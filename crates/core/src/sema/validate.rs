@@ -1,7 +1,8 @@
 //! Schema validation, run once before any configuration is checked: every
 //! named type exists, no type refers to itself without a value in between,
 //! every field a `where` clause names exists, every `=~` pattern is a
-//! regular expression, and every call of a definition expands.
+//! regular expression, every call of a definition expands, and every
+//! `@metadata` fits the metadata schema.
 
 use std::mem;
 
@@ -22,6 +23,7 @@ use super::codes::{
     MAP_KEY_NOT_STRING, TYPE_CYCLE, UNKNOWN_FUNCTION, UNKNOWN_PREDICATE_FIELD, UNKNOWN_TYPE,
 };
 use super::labels::schema_label;
+use super::metadata::check_metadata;
 use super::suggest::closest;
 
 // ========================================================================
@@ -54,8 +56,14 @@ pub fn validate_schema(schema: &Schema) -> Vec<Diagnostic> {
         diagnostics: Vec::new(),
         schema,
     };
-    for decl in schema.types.values() {
+    for (name, decl) in &schema.types {
         validator.check_type(&decl.ty);
+        if let Some(metadata) = &decl.metadata {
+            let owner = format!("the type `{name}`");
+            validator
+                .diagnostics
+                .extend(check_metadata(&owner, metadata));
+        }
     }
     validator.check_record(&schema.root);
     if let Some(document) = &schema.document {
@@ -292,6 +300,7 @@ impl Validator<'_> {
         let probe_field = Field {
             default: None,
             env: None,
+            metadata: None,
             name_span: field.name_span,
             predicate: None,
             ty: field.ty.clone(),
@@ -546,6 +555,10 @@ impl<'a> VisitType<'a> for Validator<'_> {
         }
         if field.default.is_some() {
             self.defaults.push((name.to_owned(), field.clone()));
+        }
+        if let Some(metadata) = &field.metadata {
+            let owner = format!("the field `{name}`");
+            self.diagnostics.extend(check_metadata(&owner, metadata));
         }
     }
 }

@@ -1,24 +1,21 @@
-//! The `json-schema` command: a Darl schema written as JSON Schema 2020-12,
-//! so editors and validators that read JSON Schema check configurations
-//! written as JSON or YAML. JSON Schema says less than a Darl schema: a
-//! `where` clause it has no keyword for is kept as a `$comment`, and
-//! `darl check-config` stays the full check.
+//! A Darl schema as JSON Schema 2020-12, so editors, validators, and
+//! model providers that read JSON Schema check values written as JSON.
+//! JSON Schema says less than a Darl schema: a `where` clause it has no
+//! keyword for is kept as a `$comment`, and checking against the Darl
+//! schema stays the full check. A field's or type's `@metadata` keys of
+//! the metadata schema, such as `description`, become the JSON Schema
+//! keywords of the same names, and its other keys `x-` keywords.
 
-use std::mem;
-use std::process::ExitCode;
-
-use darl::schema::{
+use darl_core::schema::{
     BinaryExpr, BinaryOp, BuiltinType, CallExpr, Expr, ExprKind, Field, Function, MapType,
-    MeasureType, RecordType, RefinedType, Schema, TypeExpr, TypeKind, prelude_type,
+    MeasureType, Metadata, RecordType, RefinedType, Schema, TypeDecl, TypeExpr, TypeKind,
+    prelude_type,
 };
-use darl::syntax::print_expr;
-use darl::value::{SourceMap, TypedKind, TypedValue, Value, ValueKind};
+use darl_core::sema::metadata_keys;
+use darl_core::syntax::print_expr;
+use darl_core::value::{TypedKind, TypedValue, Value, ValueKind};
 use darl_json::to_json;
 use serde_json::{Map, Value as Json, json};
-
-use super::check_schema::load_valid;
-use super::files::write_output;
-use super::{JsonSchemaArgs, Result};
 
 // ========================================================================
 // Constants
@@ -26,9 +23,10 @@ use super::{JsonSchemaArgs, Result};
 
 const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
 const DEFS_POINTER: &str = "#/$defs/";
+/// What a metadata key outside the metadata schema is prefixed with.
+const EXTENSION_PREFIX: &str = "x-";
 /// What a `$comment` holding a `where` clause begins with.
 const WHERE_COMMENT: &str = "darl: where ";
-const STDOUT_PATH: &str = "-";
 
 /// The grammars of section 2.7 of the specification that JSON Schema's
 /// `format` keywords do not match exactly.
@@ -72,30 +70,76 @@ struct Keywords {
     sets: Vec<Map<String, Json>>,
 }
 
-/// Writes one schema, gathering the prelude types it names on the way.
+/// What a JSON Schema holds beyond the keywords that check a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JsonSchemaOptions {
+    /// `$comment` keywords holding the `where` clauses JSON Schema has no
+    /// keywords for.
+    pub comments: bool,
+    /// Metadata keys outside the metadata schema, as `x-` keywords.
+    pub extensions: bool,
+    /// The `$schema` keyword naming the dialect.
+    pub header: bool,
+    /// Named types written in place of each `$ref` to them; a type that
+    /// names itself stays a `$ref` into `$defs`, which holds only those.
+    pub inline_refs: bool,
+}
+
+/// Writes one schema, gathering the types it refers to on the way.
 struct Writer<'a> {
-    prelude: Vec<String>,
+    /// The named types being written in place, innermost last.
+    inlining: Vec<String>,
+    options: JsonSchemaOptions,
+    /// The names a `$ref` points to that `$defs` must hold, in order.
+    referenced: Vec<String>,
     schema: &'a Schema,
 }
 
 // ========================================================================
-// Command
+// Conversion
 // ========================================================================
 
-/// Fails, writing nothing, when the schema has an error.
-pub(crate) fn run(args: &JsonSchemaArgs) -> Result<ExitCode> {
-    let mut sources = SourceMap::new();
-    let Some(schema) = load_valid(&mut sources, &args.schema)? else {
-        return Ok(ExitCode::FAILURE);
+/// `schema` as a JSON Schema document with everything
+/// [`JsonSchemaOptions::FULL`] holds, as `darl json-schema` writes it.
+pub fn to_json_schema(schema: &Schema) -> Json {
+    to_json_schema_with(schema, &JsonSchemaOptions::FULL)
+}
+
+/// `schema` as a JSON Schema document: the type a whole document must
+/// match when the schema has one, else the top-level fields, with the
+/// types they refer to under `$defs`. The schema should already pass
+/// schema validation.
+pub fn to_json_schema_with(schema: &Schema, options: &JsonSchemaOptions) -> Json {
+    Writer::new(schema, *options).document()
+}
+
+// ========================================================================
+// JsonSchemaOptions
+// ========================================================================
+
+impl JsonSchemaOptions {
+    /// Everything, with every declared type under `$defs`.
+    pub const FULL: Self = Self {
+        comments: true,
+        extensions: true,
+        header: true,
+        inline_refs: false,
     };
-    let document = Writer::new(&schema).document();
-    let text = serde_json::to_string_pretty(&document).expect("a JSON value serializes") + "\n";
-    let output = args
-        .output
-        .as_deref()
-        .filter(|path| path.as_os_str() != STDOUT_PATH);
-    write_output(output, &text, args.force)?;
-    Ok(ExitCode::SUCCESS)
+
+    /// What model providers take as the input schema of a tool: no
+    /// `$schema`, `$comment`, or `x-` keywords, and named types in place.
+    pub const TOOL: Self = Self {
+        comments: false,
+        extensions: false,
+        header: false,
+        inline_refs: true,
+    };
+}
+
+impl Default for JsonSchemaOptions {
+    fn default() -> Self {
+        Self::FULL
+    }
 }
 
 // ========================================================================
@@ -123,33 +167,91 @@ impl Keywords {
 // ========================================================================
 
 impl<'a> Writer<'a> {
-    fn new(schema: &'a Schema) -> Self {
+    fn new(schema: &'a Schema, options: JsonSchemaOptions) -> Self {
         Self {
-            prelude: Vec::new(),
+            inlining: Vec::new(),
+            options,
+            referenced: Vec::new(),
             schema,
         }
     }
 
-    /// The whole JSON Schema: the root record, then every declared type,
-    /// and every prelude type the others name, under `$defs`.
+    /// The whole JSON Schema: the document type or the root record, then
+    /// under `$defs` every declared type, unless named types are written
+    /// in place, and every other type a `$ref` points to.
     fn document(mut self) -> Json {
-        let mut document = Map::from_iter([("$schema".to_owned(), json!(DIALECT))]);
-        document.extend(self.record(&self.schema.root));
-        let mut defs: Map<String, Json> = self
-            .schema
-            .types
-            .iter()
-            .map(|(name, decl)| (name.clone(), self.ty(&decl.ty)))
-            .collect();
-        // A prelude type names no other type, so one pass gathers them all.
-        for name in mem::take(&mut self.prelude) {
-            let decl = prelude_type(&name).expect("only prelude names are gathered");
-            defs.insert(name, self.ty(&decl.ty));
+        let mut document = Map::new();
+        if self.options.header {
+            document.insert("$schema".to_owned(), json!(DIALECT));
+        }
+        match &self.schema.document {
+            Some(ty) => {
+                let mut root = self.ty(ty);
+                document.append(as_object(&mut root));
+            }
+            None => document.extend(self.record(&self.schema.root)),
+        }
+        let mut defs = Map::new();
+        if !self.options.inline_refs {
+            for (name, decl) in &self.schema.types {
+                defs.insert(name.clone(), self.declared(name, decl));
+            }
+        }
+        // Writing a type may refer to more, so the list grows as it is read.
+        let mut next = 0;
+        while let Some(name) = self.referenced.get(next).cloned() {
+            next += 1;
+            if defs.contains_key(&name) {
+                continue;
+            }
+            let decl = self
+                .declaration(&name)
+                .expect("only declared names are referenced");
+            defs.insert(name.clone(), self.declared(&name, decl));
         }
         if !defs.is_empty() {
             document.insert("$defs".to_owned(), Json::Object(defs));
         }
         Json::Object(document)
+    }
+
+    /// The declared type `name`, with its metadata.
+    fn declared(&mut self, name: &str, decl: &TypeDecl) -> Json {
+        self.inlining.push(name.to_owned());
+        let mut schema = self.ty(&decl.ty);
+        self.inlining.pop();
+        if let Some(metadata) = &decl.metadata {
+            self.describe(&mut schema, metadata);
+        }
+        schema
+    }
+
+    /// Adds the keywords `metadata` becomes: its keys of the metadata
+    /// schema under their own names, and, with extensions, the others
+    /// prefixed `x-` unless they already are. A value JSON cannot write as written is left out.
+    fn describe(&self, schema: &mut Json, metadata: &Metadata) {
+        let ValueKind::Object(object) = &metadata.value.kind else {
+            return;
+        };
+        for (key, member) in object.iter() {
+            if !writable(&member.value) {
+                continue;
+            }
+            let keyword = if metadata_keys().any(|known| known == key) {
+                key.to_owned()
+            } else if !self.options.extensions {
+                continue;
+            } else if key.starts_with(EXTENSION_PREFIX) {
+                key.to_owned()
+            } else {
+                format!("{EXTENSION_PREFIX}{key}")
+            };
+            insert(schema, &keyword, to_json(&member.value));
+        }
+    }
+
+    fn declaration(&self, name: &str) -> Option<&'a TypeDecl> {
+        self.schema.types.get(name).or_else(|| prelude_type(name))
     }
 
     /// An object with the record's fields: required unless optional or
@@ -191,6 +293,9 @@ impl<'a> Writer<'a> {
         if let Some(predicate) = &field.predicate {
             self.constrain(&mut schema, predicate, &field.ty);
         }
+        if let Some(metadata) = &field.metadata {
+            self.describe(&mut schema, metadata);
+        }
         schema
     }
 
@@ -202,7 +307,7 @@ impl<'a> Writer<'a> {
         for set in keywords.sets {
             merge(schema, set);
         }
-        if !keywords.complete {
+        if !keywords.complete && self.options.comments {
             add_comment(schema, predicate);
         }
     }
@@ -235,12 +340,20 @@ impl<'a> Writer<'a> {
         Json::Object(object)
     }
 
-    /// A reference to a declared type, or to a prelude type gathered into
-    /// `$defs`; the schema's own declarations take precedence.
+    /// The declared type `name` in place, or a reference to it in
+    /// `$defs`; the schema's own declarations take precedence over the
+    /// prelude's. A type being written in place is referred to, so a type
+    /// that names itself ends.
     fn named(&mut self, name: &str) -> Json {
-        let declared = self.schema.types.contains_key(name);
-        if !declared && prelude_type(name).is_some() && !self.prelude.iter().any(|n| n == name) {
-            self.prelude.push(name.to_owned());
+        let Some(decl) = self.declaration(name) else {
+            return json!({ "$ref": format!("{DEFS_POINTER}{name}") });
+        };
+        let inlining = self.inlining.iter().any(|n| n == name);
+        if self.options.inline_refs && !inlining {
+            return self.declared(name, decl);
+        }
+        if !self.referenced.iter().any(|n| n == name) {
+            self.referenced.push(name.to_owned());
         }
         json!({ "$ref": format!("{DEFS_POINTER}{name}") })
     }
@@ -260,10 +373,7 @@ impl<'a> Writer<'a> {
             TypeKind::List(_) => Target::List,
             TypeKind::Map(_) | TypeKind::Record(_) => Target::Object,
             TypeKind::Named(name) => self
-                .schema
-                .types
-                .get(name)
-                .or_else(|| prelude_type(name))
+                .declaration(name)
                 .map_or(Target::Other, |decl| self.target(&decl.ty)),
             TypeKind::Optional(inner) => self.target(inner),
             TypeKind::Refined(refined) => self.target(&refined.base),
@@ -569,4 +679,129 @@ fn escape_regex(text: &str) -> String {
             escape.into_iter().chain([c])
         })
         .collect()
+}
+
+// ========================================================================
+// Tests
+// ========================================================================
+
+#[cfg(test)]
+mod tests {
+    use darl_core::sema::{Inline, load_schema_text};
+    use darl_core::value::SourceMap;
+
+    use super::*;
+
+    fn convert(schema: &str, document_type: Option<&str>) -> Json {
+        convert_with(schema, document_type, &JsonSchemaOptions::FULL)
+    }
+
+    fn convert_with(
+        schema: &str,
+        document_type: Option<&str>,
+        options: &JsonSchemaOptions,
+    ) -> Json {
+        let mut sources = SourceMap::new();
+        let inline = Inline {
+            origin: "tool.schema.darl",
+            text: schema,
+        };
+        let document_type = document_type.map(|text| Inline {
+            origin: "type",
+            text,
+        });
+        let schema = load_schema_text(&mut sources, inline, document_type)
+            .unwrap()
+            .unwrap();
+        to_json_schema_with(&schema, options)
+    }
+
+    const DESCRIBED: &str = "type Name = String @metadata { description = \"A name.\", owner = \"ops\" } where len(it) > 0\n\
+        type Tree = { name: Name, children: [Tree] }\n\
+        goal: Name @metadata { description = \"What to do.\", examples = [\"rename\"], x-ui = \"wide\" }\n\
+        tree: Tree\n\
+        count: Int where it > goal_len\n\
+        goal_len: Int\n";
+
+    #[test]
+    fn test_to_json_schema_writes_the_top_level_fields_as_a_closed_object() {
+        let written = convert("effort: enum { low, high }\npath: String?\n", None);
+        assert_eq!(
+            written,
+            json!({
+                "$schema": DIALECT,
+                "type": "object",
+                "properties": {
+                    "effort": { "enum": ["low", "high"] },
+                    "path": { "type": "string" },
+                },
+                "required": ["effort"],
+                "additionalProperties": false,
+            })
+        );
+    }
+
+    #[test]
+    fn test_to_json_schema_writes_the_document_type_in_place_of_the_fields() {
+        let written = convert(
+            "type Step = { name: String }\nignored: Int\n",
+            Some("[Step]"),
+        );
+        assert_eq!(written["type"], "array");
+        assert_eq!(written["items"]["$ref"], "#/$defs/Step");
+        assert!(written.get("properties").is_none(), "{written}");
+        assert_eq!(written["$defs"]["Step"]["required"], json!(["name"]));
+    }
+
+    #[test]
+    fn test_to_json_schema_writes_metadata_as_keywords_and_extensions() {
+        let written = convert(DESCRIBED, None);
+        assert_eq!(
+            written["properties"]["goal"],
+            json!({
+                "$ref": "#/$defs/Name",
+                "description": "What to do.",
+                "examples": ["rename"],
+                "x-ui": "wide",
+            })
+        );
+        let name = &written["$defs"]["Name"];
+        assert_eq!(name["description"], "A name.");
+        assert_eq!(name["x-owner"], "ops");
+        assert_eq!(written["$schema"], DIALECT);
+        assert!(written["properties"]["count"].get("$comment").is_some());
+    }
+
+    #[test]
+    fn test_to_json_schema_for_tools_writes_types_in_place_without_extras() {
+        let written = convert_with(DESCRIBED, None, &JsonSchemaOptions::TOOL);
+        assert_eq!(
+            written["properties"]["goal"],
+            json!({
+                "type": "string",
+                "minLength": 1,
+                "description": "What to do.",
+                "examples": ["rename"],
+            }),
+            "the field's description replaces its type's"
+        );
+        let tree = &written["properties"]["tree"];
+        assert_eq!(
+            tree["properties"]["children"]["items"]["$ref"],
+            "#/$defs/Tree"
+        );
+        assert_eq!(
+            written["$defs"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .collect::<Vec<_>>(),
+            ["Tree"],
+            "only a type that names itself stays in $defs"
+        );
+        for absent in ["$schema", "$comment"] {
+            assert!(!written.to_string().contains(absent), "{absent}: {written}");
+        }
+        assert!(!written.to_string().contains("x-"), "{written}");
+    }
 }

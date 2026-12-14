@@ -10,7 +10,7 @@
 //! - `export`: the `export` command
 //! - `fmt`: the `fmt` command
 //! - `infer_schema`: the `infer-schema` command
-//! - `json_schema`: the `json-schema` command
+//! - `json_schema_command`: the `json-schema` command
 //! - `lsp`: the `lsp` command, a language server
 //! - `compat`: whether a new schema accepts every configuration an old one does
 //! - `inference`: a schema inferred from sample configurations
@@ -27,7 +27,7 @@ mod explain;
 mod export;
 mod fmt;
 mod infer_schema;
-mod json_schema;
+mod json_schema_command;
 mod lsp;
 
 // Schema authoring
@@ -309,7 +309,7 @@ fn main() -> Result<ExitCode> {
         Command::Export(args) => export::run(&args),
         Command::Fmt(args) => fmt::run(&args),
         Command::InferSchema(args) => infer_schema::run(&args),
-        Command::JsonSchema(args) => json_schema::run(&args),
+        Command::JsonSchema(args) => json_schema_command::run(&args),
         Command::Lsp => lsp::run(),
     }
 }

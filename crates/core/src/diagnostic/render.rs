@@ -1,11 +1,19 @@
-//! Human-readable rendering in the style of `rustc`: a header, then each
-//! label as the source line with carets under the span.
+//! Rendering: for people in the style of `rustc`, a header, then each
+//! label as the source line with carets under the span; and compact, one
+//! line with no source, for programs and language models.
 
 use std::fmt::Write;
 
 use crate::value::{Source, SourceMap};
 
 use super::model::{Diagnostic, Label};
+
+// ========================================================================
+// Constants
+// ========================================================================
+
+/// What separates the message and each note in a compact rendering.
+const COMPACT_SEPARATOR: &str = "; ";
 
 // ========================================================================
 // Rendering
@@ -34,6 +42,25 @@ pub fn render_human(diagnostic: &Diagnostic, sources: &SourceMap) -> String {
     }
     for note in &diagnostic.notes {
         let _ = writeln!(out, "{:gutter$} = note: {note}", "");
+    }
+    out
+}
+
+/// Renders `diagnostic` on one line: the header `render_human` begins
+/// with, then each note, such as a suggested spelling, after a `;`. The
+/// message already names the path it applies to, so the labels, which
+/// point into source text, are left out.
+pub fn render_compact(diagnostic: &Diagnostic) -> String {
+    let mut out = format!(
+        "{}[{} {}]: {}",
+        diagnostic.severity,
+        diagnostic.code,
+        diagnostic.code.name(),
+        diagnostic.message
+    );
+    for note in &diagnostic.notes {
+        out.push_str(COMPACT_SEPARATOR);
+        out.push_str(note);
     }
     out
 }
@@ -118,6 +145,28 @@ error[DRL2001 constraint-violated]: constraint violated
         assert!(
             rendered.contains("1 | \té: 70000\n  | \t   ^^^^^"),
             "{rendered}"
+        );
+    }
+
+    #[test]
+    fn test_render_compact_folds_notes_into_one_line_without_labels() {
+        let mut sources = SourceMap::new();
+        let id = sources.add(Source::new(
+            "call.json",
+            Format::Json,
+            "{\"effort\":\"hgih\"}",
+        ));
+        let diagnostic = Diagnostic::error(
+            Code::new(2005, "not-in-enum"),
+            "`effort`: \"hgih\" is not one of low, high",
+        )
+        .with_label(Label::new(id, Span::new(10, 16)).with_message("here"))
+        .with_note("from `effort: enum { low, high }`")
+        .with_suggestion("high");
+        assert_eq!(
+            render_compact(&diagnostic),
+            "error[DRL2005 not-in-enum]: `effort`: \"hgih\" is not one of low, high; \
+             from `effort: enum { low, high }`; did you mean `high`?"
         );
     }
 

@@ -61,6 +61,7 @@ fn prelude() -> &'static IndexMap<String, TypeDecl> {
                     .collect();
                 let ty = TypeExpr::new(TypeKind::Measure(MeasureType { units }), Span::default());
                 let decl = TypeDecl {
+                    metadata: None,
                     name_span: Span::default(),
                     ty,
                 };

@@ -8,6 +8,7 @@
 //! - `lint`: warnings every configuration gets, schema or not
 //! - `link`: joining an imported schema's declarations to the importer's
 //! - `validate`: problems in the schema itself, found before any data is read
+//! - `metadata`: the built-in schema `@metadata` objects are checked against
 //! - `check`: checking a configuration, from binding its holes to deferring
 //!   what cannot be decided yet
 //! - `eval`: predicate evaluation
@@ -27,6 +28,7 @@ mod eval;
 mod link;
 mod lint;
 mod load;
+mod metadata;
 mod number;
 mod residual;
 mod smt;
@@ -45,6 +47,7 @@ pub use check::{Bindings, CheckOutcome, Condition, Contract, HoleType, check, ch
 pub use codes::{KIND_CHANGED, PLAIN_SECRET, ROUNDED_DECIMAL, SAME_VALUE, UNSAFE_INTEGER};
 pub use lint::{lint_layers, lint_value};
 pub use load::{ImportError, Inline, load_schema, load_schema_text};
+pub use metadata::{metadata_keys, metadata_schema};
 pub use residual::{Residual, Variable, VariableKind, Verdict, refinement_residual};
 pub use smt::{SmtConstant, SmtQuery, residual_query};
 pub use validate::validate_schema;

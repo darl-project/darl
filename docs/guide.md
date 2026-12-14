@@ -32,6 +32,12 @@ mode: enum { fast, safe } = safe
 - A schema holds no data: every field writes its type, even one with a default, as `workers: Int = 4` does.
 - `where` clauses constrain values, and may read other fields.
 
+A field or type may say what it is for with `@metadata`, which checking never reads but editors and `darl json-schema` show: a `description`, a `title`, `examples`, and `deprecated` are the keys tools know, and any other key is allowed.
+
+```text
+workers: Int @metadata { description = "Threads serving requests." } = 4 where it >= 1
+```
+
 Check the schema on its own:
 
 ```text

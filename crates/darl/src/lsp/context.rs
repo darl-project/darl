@@ -22,6 +22,7 @@ const TOML_TABLE: (&str, &str) = ("[", "]");
 /// `=`, a union's `|`, a list's or map's `[`.
 const TYPE_STARTS: [char; 4] = [':', '=', '|', '['];
 const WHERE_KEYWORD: &str = "where";
+const METADATA_MARK: &str = "@metadata";
 const DEF_KEYWORD: &str = "def";
 
 // ========================================================================
@@ -122,6 +123,45 @@ pub(super) fn in_type_position(text: &str, offset: usize) -> bool {
         .split(|c: char| !is_word_char(c))
         .any(|word| word == WHERE_KEYWORD);
     !is_definition && !in_predicate && before.contains(TYPE_STARTS)
+}
+
+/// Whether byte `offset` of the schema `text` is where a key of a
+/// `@metadata` object goes: directly inside its braces, and not after the
+/// `=` of the entry it is in.
+pub(super) fn in_metadata_key(text: &str, offset: usize) -> bool {
+    let before = &text[..offset];
+    let Some(start) = before.rfind(METADATA_MARK) else {
+        return false;
+    };
+    let mut depth = 0_usize;
+    let mut after_equals = false;
+    let mut in_string = false;
+    let mut escaped = false;
+    for c in before[start + METADATA_MARK.len()..].chars() {
+        if in_string {
+            match c {
+                _ if escaped => escaped = false,
+                ESCAPE => escaped = true,
+                QUOTE => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            QUOTE => in_string = true,
+            '{' | '[' => {
+                depth += 1;
+                after_equals &= depth > 1;
+            }
+            // Past the metadata's closing brace, the cursor is outside it.
+            '}' | ']' if depth <= 1 => return false,
+            '}' | ']' => depth -= 1,
+            ',' | '\n' if depth == 1 => after_equals = false,
+            '=' if depth == 1 => after_equals = true,
+            _ => {}
+        }
+    }
+    depth == 1 && !after_equals
 }
 
 // ========================================================================
@@ -361,6 +401,29 @@ mod tests {
         assert!(!at("  por^"), "a key goes here");
         assert!(!at("  port: Int where it > ^"), "a predicate goes here");
         assert!(!at("def even(n) = ^"));
+    }
+
+    #[test]
+    fn test_in_metadata_key_inside_the_braces_and_before_the_entry_value() {
+        let at = |text: &str| {
+            let offset = text.find('^').unwrap();
+            in_metadata_key(&text.replace('^', ""), offset)
+        };
+        assert!(at("goal: String @metadata { ^"));
+        assert!(at(
+            "goal: String @metadata {\n  description = \"a } b\"\n  ^"
+        ));
+        assert!(at("goal: String @metadata { examples = [1, 2], ^"));
+        assert!(
+            !at("goal: String @metadata { description = ^"),
+            "a value goes here"
+        );
+        assert!(
+            !at("goal: String @metadata { examples = [^"),
+            "an item goes here"
+        );
+        assert!(!at("goal: String @metadata { title = \"x\" }\nport: ^"));
+        assert!(!at("port: ^"));
     }
 
     #[test]

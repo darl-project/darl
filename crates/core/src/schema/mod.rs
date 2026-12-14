@@ -27,7 +27,7 @@ pub use expr::{
 pub use imports::{Import, SpanOrigin};
 pub use prelude::{prelude_names, prelude_type};
 pub use types::{
-    AnnotatedType, BuiltinType, DefDecl, EnvName, Field, MapType, MeasureType, RecordType,
-    RefinedType, Schema, SchemaVersion, TypeDecl, TypeExpr, TypeKind,
+    AnnotatedType, BuiltinType, DefDecl, EnvName, Field, MapType, MeasureType, Metadata,
+    RecordType, RefinedType, Schema, SchemaVersion, TypeDecl, TypeExpr, TypeKind,
 };
 pub use visit::{VisitExpr, VisitType, walk_expr, walk_record, walk_type};

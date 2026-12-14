@@ -47,6 +47,10 @@ pub enum SyntaxErrorKind {
     DuplicateKey(String),
     #[error("`#:schema` needs a path")]
     EmptySchemaDirective,
+    #[error(
+        "`@env` claims a variable for a field; a type declaration takes only `@metadata {{ ... }}`"
+    )]
+    EnvOnType,
     #[error("holes are not allowed in keys or dotted paths")]
     HoleInKey,
     #[error("invalid escape sequence `{0}`")]
@@ -97,7 +101,7 @@ pub enum SyntaxErrorKind {
     TypeInTypedValue,
     #[error("unterminated hole; expected `}}` on the same line")]
     UnterminatedHole,
-    #[error("unknown annotation `@{0}`; the only annotation is `@env(\"NAME\")`")]
+    #[error("unknown annotation `@{0}`; a field takes `@env(\"NAME\")` and `@metadata {{ ... }}`")]
     UnknownAnnotation(String),
     #[error("unterminated string")]
     UnterminatedString,
@@ -176,7 +180,7 @@ impl SyntaxErrorKind {
             Self::DeclarationNotAtTop(_) => DECLARATION_NOT_AT_TOP,
             Self::InvalidUnit(_) => INVALID_UNIT,
             Self::InvalidUnitFactor => INVALID_UNIT_FACTOR,
-            Self::UnknownAnnotation(_) => UNKNOWN_ANNOTATION,
+            Self::EnvOnType | Self::UnknownAnnotation(_) => UNKNOWN_ANNOTATION,
             Self::DataInSchema(_) => DATA_IN_SCHEMA,
             Self::InvalidVersion(_) => INVALID_VERSION,
             Self::UnsupportedVersion(..) => UNSUPPORTED_VERSION,

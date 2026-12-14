@@ -3,9 +3,10 @@
 //! schema's types, or by a type name in a schema.
 
 use darl::schema::{
-    BuiltinType, Field, RecordType, Schema, TypeDecl, TypeExpr, TypeKind, prelude_names,
+    BuiltinType, Field, Metadata, RecordType, Schema, TypeDecl, TypeExpr, TypeKind, prelude_names,
     prelude_type,
 };
+use darl::sema::metadata_schema;
 use darl::syntax::{print_field_line, print_type_expr};
 use darl::value::Format;
 use lsp_types::{
@@ -26,6 +27,9 @@ const SCHEMA_LANGUAGE: &str = "darl";
 const REQUIRED_DETAIL: &str = "required";
 const BUILTIN_DETAIL: &str = "builtin type";
 const PRELUDE_DETAIL: &str = "prelude type";
+const DESCRIPTION_KEY: &str = "description";
+const DEPRECATED_KEY: &str = "deprecated";
+const DEPRECATED_NOTE: &str = "**Deprecated.**";
 
 // ========================================================================
 // Data Structures
@@ -43,16 +47,25 @@ struct Slot<'a> {
 // ========================================================================
 
 /// The field or type the cursor's line writes a value for, with its
-/// default and `where` clause, and the declarations of the types it names.
+/// default and `where` clause, and the declarations of the types it names,
+/// then the field's description and whether it is deprecated.
 pub(super) fn hover(schema: &Schema, context: &Context) -> Option<Hover> {
     if context.key.is_empty() {
         return None;
     }
     let slot = slot_at(schema, &full_path(context))?;
-    let mut lines = vec![match slot.field {
-        Some((name, field)) => print_field_line(name, field),
-        None => print_type_expr(slot.ty),
-    }];
+    let (line, metadata) = match slot.field {
+        Some((name, field)) => {
+            // The metadata is shown as prose below the code.
+            let bare = Field {
+                metadata: None,
+                ..field.clone()
+            };
+            (print_field_line(name, &bare), field.metadata.as_ref())
+        }
+        None => (print_type_expr(slot.ty), None),
+    };
+    let mut lines = vec![line];
     let mut named = Vec::new();
     names_in(slot.ty, &mut named);
     for name in named {
@@ -60,7 +73,7 @@ pub(super) fn hover(schema: &Schema, context: &Context) -> Option<Hover> {
             lines.push(format!("type {name} = {}", print_type_expr(&decl.ty)));
         }
     }
-    Some(code_hover(&lines))
+    Some(code_hover(&lines, metadata))
 }
 
 /// The type `name` in a schema: its declaration, or that it is builtin.
@@ -68,15 +81,29 @@ pub(super) fn hover(schema: &Schema, context: &Context) -> Option<Hover> {
 /// prelude types are known.
 pub(super) fn type_hover(schema: Option<&Schema>, name: &str) -> Option<Hover> {
     if BuiltinType::from_name(name).is_some() {
-        return Some(code_hover(&[format!("{name}  # {BUILTIN_DETAIL}")]));
+        return Some(code_hover(&[format!("{name}  # {BUILTIN_DETAIL}")], None));
     }
     let decl = schema
         .and_then(|schema| schema.types.get(name))
         .or_else(|| prelude_type(name))?;
-    Some(code_hover(&[format!(
-        "type {name} = {}",
-        print_type_expr(&decl.ty)
-    )]))
+    let line = format!("type {name} = {}", print_type_expr(&decl.ty));
+    Some(code_hover(&[line], decl.metadata.as_ref()))
+}
+
+/// The keys of the metadata schema, for a key inside `@metadata { }`.
+pub(super) fn metadata_completions() -> Vec<CompletionItem> {
+    metadata_schema()
+        .root
+        .fields
+        .iter()
+        .map(|(name, field)| CompletionItem {
+            label: name.clone(),
+            kind: Some(CompletionItemKind::PROPERTY),
+            detail: Some(print_type_expr(&field.ty)),
+            insert_text: Some(format!("{name} = ")),
+            ..CompletionItem::default()
+        })
+        .collect()
 }
 
 /// The keys the cursor's object may have, or, after a key, the values its
@@ -326,12 +353,21 @@ fn value_completions(schema: &Schema, ty: &TypeExpr, format: Format) -> Vec<Comp
     }
 }
 
-/// `lines` of schema text as a hover.
-fn code_hover(lines: &[String]) -> Hover {
-    let value = format!(
+/// `lines` of schema text as a hover, followed by what `metadata` says
+/// for people: whether it is deprecated, and its description.
+fn code_hover(lines: &[String], metadata: Option<&Metadata>) -> Hover {
+    let mut value = format!(
         "{CODE_FENCE}{SCHEMA_LANGUAGE}\n{}\n{CODE_FENCE}",
         lines.join("\n")
     );
+    if let Some(metadata) = metadata {
+        if metadata.flag(DEPRECATED_KEY) {
+            value.push_str(&format!("\n\n{DEPRECATED_NOTE}"));
+        }
+        if let Some(description) = metadata.text(DESCRIPTION_KEY) {
+            value.push_str(&format!("\n\n{description}"));
+        }
+    }
     Hover {
         contents: HoverContents::Markup(MarkupContent {
             kind: MarkupKind::Markdown,
@@ -446,5 +482,39 @@ mod tests {
         };
         assert!(markup.value.contains("type Job = "), "{}", markup.value);
         assert!(hover(&schema, &context(&[key("server")], &["nope"], false)).is_none());
+    }
+
+    #[test]
+    fn test_hover_shows_the_description_and_deprecation_below_the_code() {
+        let mut sources = SourceMap::new();
+        let inline = Inline {
+            origin: "t.schema.darl",
+            text: "port: Int @metadata { description = \"Where it listens.\", deprecated = true }\n",
+        };
+        let schema = load_schema_text(&mut sources, inline, None)
+            .unwrap()
+            .unwrap();
+        let Some(Hover {
+            contents: HoverContents::Markup(markup),
+            ..
+        }) = hover(&schema, &context(&[], &["port"], false))
+        else {
+            panic!("port has a hover");
+        };
+        assert_eq!(
+            markup.value,
+            "```darl\nport: Int\n```\n\n**Deprecated.**\n\nWhere it listens."
+        );
+    }
+
+    #[test]
+    fn test_metadata_completions_offer_the_metadata_schema_keys() {
+        let items = metadata_completions();
+        assert!(
+            labels(&items).contains(&"description"),
+            "{:?}",
+            labels(&items)
+        );
+        assert_eq!(items[0].insert_text.as_deref(), Some("title = "));
     }
 }

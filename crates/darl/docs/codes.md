@@ -8,7 +8,7 @@ Error. A block inside an inline object.
 
 ## DRL0002 duplicate-key
 
-Error. A duplicate key, label, declaration, unit, rest clause, or `env_prefix`.
+Error. A duplicate key, label, declaration, unit, rest clause, `env_prefix`, or field annotation, such as a second `@metadata` on one field.
 
 ## DRL0003 empty-schema-directive
 
@@ -92,7 +92,7 @@ Error. A unit factor that is not a positive number.
 
 ## DRL0023 unknown-annotation
 
-Error. An annotation other than `@env`.
+Error. A field annotation other than `@env` or `@metadata`, or `@env` on a declared type, which takes only `@metadata`.
 
 ## DRL0024 data-in-schema
 
@@ -301,6 +301,14 @@ Error. A definition reading what only a call site has, or a parameter's path int
 ## DRL2113 def-recursive
 
 Error. Definitions that use themselves, directly or through others.
+
+## DRL2114 metadata-mismatch
+
+Error. A `@metadata` key that the metadata schema names, such as `deprecated`, with a value of another type, such as `deprecated = "yes"`. The keys `title`, `description`, and `examples` hold a string, a string, and a list; `deprecated`, `readOnly`, and `writeOnly` hold a boolean.
+
+## DRL2115 metadata-key-misspelled
+
+Warning. A `@metadata` key that the metadata schema does not name but is a near miss of one that it does, such as `descripton` for `description`. Other keys are allowed, so this is only a warning; tools read the keys the schema names.
 
 ## DRL3001 yaml-11-scalar
 

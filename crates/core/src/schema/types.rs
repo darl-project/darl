@@ -3,7 +3,7 @@
 
 use indexmap::IndexMap;
 
-use crate::value::{Decimal, SourceId, Span, TypedKind, Value};
+use crate::value::{Decimal, SourceId, Span, TypedKind, Value, ValueKind};
 
 use super::expr::Expr;
 use super::imports::{Import, SpanOrigin};
@@ -51,11 +51,21 @@ pub struct DefDecl {
     pub params: Vec<String>,
 }
 
-/// `type Name = <type>`.
+/// `type Name = <type> @metadata { ... }`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeDecl {
+    pub metadata: Option<Metadata>,
     pub name_span: Span,
     pub ty: TypeExpr,
+}
+
+/// `@metadata { ... }` on a field or a type declaration: what the schema
+/// says about it for people and tools, such as a description. Checking a
+/// configuration never reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Metadata {
+    /// The object written after `@metadata`, as a data value.
+    pub value: Value,
 }
 
 /// A record's fields; closed unless `rest` allows other keys.
@@ -70,13 +80,14 @@ pub struct RecordType {
     pub rest: Option<Box<TypeExpr>>,
 }
 
-/// `name: <type> @env("NAME") = <default> where <predicate>`; the
-/// annotation, default, and predicate are optional.
+/// `name: <type> @env("NAME") @metadata { ... } = <default> where
+/// <predicate>`; the annotations, default, and predicate are optional.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     pub default: Option<Value>,
     /// The environment variable `@env("NAME")` claims for this field.
     pub env: Option<EnvName>,
+    pub metadata: Option<Metadata>,
     pub name_span: Span,
     /// May refer to sibling fields; checked after the whole record.
     pub predicate: Option<Expr>,
@@ -202,6 +213,34 @@ impl BuiltinType {
             Self::String => "String",
             Self::Typed(kind) => kind.name(),
         }
+    }
+}
+
+// ========================================================================
+// Metadata
+// ========================================================================
+
+impl Metadata {
+    /// The value of the key `key`, if the metadata has it.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        let ValueKind::Object(object) = &self.value.kind else {
+            return None;
+        };
+        object.get(key).map(|member| &member.value)
+    }
+
+    /// The text of the key `key`, if its value is a string or a symbol.
+    pub fn text(&self, key: &str) -> Option<&str> {
+        let (ValueKind::String(text) | ValueKind::Symbol(text)) = &self.get(key)?.kind else {
+            return None;
+        };
+        Some(text)
+    }
+
+    /// Whether the key `key` is `true`.
+    pub fn flag(&self, key: &str) -> bool {
+        self.get(key)
+            .is_some_and(|value| value.kind == ValueKind::Bool(true))
     }
 }
 

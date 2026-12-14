@@ -207,6 +207,7 @@ mod tests {
             Field {
                 default: None,
                 env: None,
+                metadata: None,
                 name_span: Span::default(),
                 predicate: None,
                 ty: field_type,

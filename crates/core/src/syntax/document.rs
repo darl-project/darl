@@ -174,6 +174,7 @@ impl InlineTypes {
                 let field = record.fields.entry(key.clone()).or_insert_with(|| Field {
                     default: None,
                     env: None,
+                    metadata: None,
                     name_span: entry.key.span,
                     predicate: None,
                     ty: TypeExpr::new(TypeKind::Record(open_record()), entry.key.span),
@@ -186,6 +187,7 @@ impl InlineTypes {
             let field = Field {
                 default: None,
                 env: None,
+                metadata: None,
                 name_span: entry.key.span,
                 predicate: entry.predicate.clone(),
                 ty: entry.ty.clone(),

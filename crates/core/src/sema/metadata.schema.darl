@@ -1,0 +1,11 @@
+# The schema every `@metadata` object is checked against. The keys below
+# are the ones tools read, named as JSON Schema names them; any other key
+# is allowed and left to the tool that reads it.
+
+title: String?
+description: String?
+examples: [Any]?
+deprecated: Bool?
+readOnly: Bool?
+writeOnly: Bool?
+...

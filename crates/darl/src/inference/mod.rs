@@ -134,6 +134,7 @@ fn infer_record(object: &ObjectShape) -> RecordType {
         let field = Field {
             default: None,
             env: None,
+            metadata: None,
             name_span: Span::default(),
             predicate: None,
             ty,

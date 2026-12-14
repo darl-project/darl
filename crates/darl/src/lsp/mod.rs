@@ -46,9 +46,10 @@ use self::analysis::{
     Kind, REPLACEMENT_KEY, Settings, Workspace, diagnostics, kind_of, on_schema_directive,
     parse_schema, schema_of, schema_path,
 };
-use self::context::{context_at, in_type_position, word_at};
+use self::context::{context_at, in_metadata_key, in_type_position, word_at};
 use self::features::{
-    completions, definition, hover, type_completions, type_definition, type_hover,
+    completions, definition, hover, metadata_completions, type_completions, type_definition,
+    type_hover,
 };
 use self::position::{offset_at, range_of};
 use super::Result;
@@ -214,6 +215,9 @@ impl<'a> Server<'a> {
                 Some(completions(&loaded.schema, &context, format))
             }
             Kind::Schema => {
+                if in_metadata_key(open.text, offset) {
+                    return Some(metadata_completions());
+                }
                 if !in_type_position(open.text, offset) {
                     return None;
                 }

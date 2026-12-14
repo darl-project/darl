@@ -1,6 +1,7 @@
 //! Loading and checking configurations: each file read by its extension,
 //! files, environment variables, and assignments layered into one
-//! configuration, and that configuration checked against its schemas.
+//! configuration, and that configuration checked against its schemas; or
+//! a JSON value a program holds checked against a schema loaded once.
 
 // Reading
 mod error;
@@ -12,6 +13,7 @@ mod layers;
 
 // Checking
 mod evaluate;
+mod json;
 mod report;
 
 pub use env::ENV_CODES;
@@ -21,4 +23,5 @@ pub use evaluate::{
     has_errors,
 };
 pub use files::{Config, ConfigSource, ConfigText, ReadOptions, load_config, load_documents};
+pub use json::check_json;
 pub use report::diagnostic_json;

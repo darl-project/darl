@@ -7,8 +7,8 @@ use indexmap::map::Entry;
 
 use crate::schema::{
     AnnotatedType, BuiltinType, DefDecl, EnvName, Expr, Field, Function, Import, MapType,
-    MeasureType, Quantifier, RecordType, RefinedType, Schema, SchemaVersion, TypeDecl, TypeExpr,
-    TypeKind,
+    MeasureType, Metadata, Quantifier, RecordType, RefinedType, Schema, SchemaVersion, TypeDecl,
+    TypeExpr, TypeKind,
 };
 use crate::value::{BigInt, Decimal, Quantity, SourceId, Span, TypedKind, TypedValue, ValueKind};
 
@@ -25,6 +25,7 @@ const ENUM_KEYWORD: &str = "enum";
 const ENV_ANNOTATION: &str = "env";
 const ENV_PREFIX_KEYWORD: &str = "env_prefix";
 const IMPORT_KEYWORD: &str = "import";
+const METADATA_ANNOTATION: &str = "metadata";
 const VERSION_KEYWORD: &str = "version";
 const DEF_KEYWORD: &str = "def";
 pub(super) const TYPE_KEYWORD: &str = "type";
@@ -35,6 +36,13 @@ const REST_DOTS: usize = 3;
 // ========================================================================
 // Data Structures
 // ========================================================================
+
+/// The annotations after a field's type, each written at most once.
+#[derive(Default)]
+struct FieldAnnotations {
+    env: Option<EnvName>,
+    metadata: Option<Metadata>,
+}
 
 /// What only the top of a schema may declare.
 #[derive(Default)]
@@ -244,9 +252,16 @@ impl Parser {
             return Err(SyntaxError::new(kind, name_token.span));
         }
         self.expect(&TokenKind::Symbol(Symbol::Equals))?;
+        let ty = self.parse_type()?;
+        let annotations = self.parse_field_annotations()?;
+        if let Some(env) = annotations.env {
+            let kind = SyntaxErrorKind::EnvOnType;
+            return Err(SyntaxError::new(kind, env.span));
+        }
         let decl = TypeDecl {
+            metadata: annotations.metadata,
             name_span: name_token.span,
-            ty: self.parse_refinable_type()?,
+            ty: self.parse_refinement(ty)?,
         };
         insert_unique(types, name, decl, name_token.span)
     }
@@ -295,6 +310,11 @@ impl Parser {
     /// A type, refined when `where <predicate>` follows.
     fn parse_refinable_type(&mut self) -> Result<TypeExpr, SyntaxError> {
         let ty = self.parse_type()?;
+        self.parse_refinement(ty)
+    }
+
+    /// `ty`, refined when `where <predicate>` follows.
+    fn parse_refinement(&mut self, ty: TypeExpr) -> Result<TypeExpr, SyntaxError> {
         if !self.eat_keyword(WHERE_KEYWORD) {
             return Ok(ty);
         }
@@ -362,15 +382,11 @@ impl Parser {
         Ok(())
     }
 
-    /// The part of `name: <type> @env("NAME") = <default> where <predicate>`
-    /// after `:`.
+    /// The part of `name: <type> @env("NAME") @metadata { ... } = <default>
+    /// where <predicate>` after `:`.
     fn parse_field_body(&mut self, name_span: Span) -> Result<Field, SyntaxError> {
         let ty = self.parse_type()?;
-        let env = if self.eat_symbol(Symbol::At) {
-            Some(self.parse_env_annotation()?)
-        } else {
-            None
-        };
+        let annotations = self.parse_field_annotations()?;
         let default = if self.eat_symbol(Symbol::Equals) {
             Some(self.parse_value()?)
         } else {
@@ -387,23 +403,47 @@ impl Parser {
         };
         Ok(Field {
             default,
-            env,
+            env: annotations.env,
+            metadata: annotations.metadata,
             name_span,
             predicate,
             ty,
         })
     }
 
-    /// `env("NAME")`, after the `@`.
-    fn parse_env_annotation(&mut self) -> Result<EnvName, SyntaxError> {
-        let token = self.bump();
-        let TokenKind::Ident(annotation) = token.kind else {
-            return Err(unexpected_token("an annotation name", &token));
-        };
-        if annotation != ENV_ANNOTATION {
-            let kind = SyntaxErrorKind::UnknownAnnotation(annotation);
-            return Err(SyntaxError::new(kind, token.span));
+    /// `@env("NAME")` and `@metadata { ... }` after a type, in either
+    /// order, each at most once.
+    fn parse_field_annotations(&mut self) -> Result<FieldAnnotations, SyntaxError> {
+        let mut annotations = FieldAnnotations::default();
+        while self.eat_symbol(Symbol::At) {
+            let token = self.bump();
+            let TokenKind::Ident(annotation) = token.kind else {
+                return Err(unexpected_token("an annotation name", &token));
+            };
+            let duplicate = match annotation.as_str() {
+                ENV_ANNOTATION => annotations
+                    .env
+                    .replace(self.parse_env_arguments()?)
+                    .is_some(),
+                METADATA_ANNOTATION => annotations
+                    .metadata
+                    .replace(self.parse_metadata_object()?)
+                    .is_some(),
+                _ => {
+                    let kind = SyntaxErrorKind::UnknownAnnotation(annotation);
+                    return Err(SyntaxError::new(kind, token.span));
+                }
+            };
+            if duplicate {
+                let kind = SyntaxErrorKind::DuplicateKey(format!("@{annotation}"));
+                return Err(SyntaxError::new(kind, token.span));
+            }
         }
+        Ok(annotations)
+    }
+
+    /// `("NAME")`, after `@env`.
+    fn parse_env_arguments(&mut self) -> Result<EnvName, SyntaxError> {
         self.expect(&TokenKind::Symbol(Symbol::LParen))?;
         let name_token = self.bump();
         let TokenKind::String(name) = name_token.kind else {
@@ -413,6 +453,16 @@ impl Parser {
         Ok(EnvName {
             name,
             span: name_token.span,
+        })
+    }
+
+    /// `{ ... }`, an inline object, after `@metadata`.
+    fn parse_metadata_object(&mut self) -> Result<Metadata, SyntaxError> {
+        if self.peek().kind != TokenKind::LBrace {
+            return Err(self.unexpected("`{`"));
+        }
+        Ok(Metadata {
+            value: self.parse_value()?,
         })
     }
 
@@ -432,6 +482,7 @@ impl Parser {
         Ok(Field {
             default: None,
             env: None,
+            metadata: None,
             name_span,
             predicate: None,
             ty,
@@ -846,6 +897,58 @@ type Route = {
         assert_eq!(
             parse("x: Int @envv(\"X\")").unwrap_err().kind,
             SyntaxErrorKind::UnknownAnnotation("envv".to_owned())
+        );
+    }
+
+    #[test]
+    fn test_parse_schema_reads_metadata_on_fields_and_types() {
+        let src = "type NonEmpty = String @metadata { title = \"Text\" } where len(it) > 0\n\
+            goal: NonEmpty @metadata { description = \"What to do.\" }\n\
+            port: Int @metadata {\n  description = \"Port.\"\n\n  deprecated = true\n} @env(\"PORT\") = 80\n";
+        let schema = parse(src).unwrap();
+        let decl = &schema.types["NonEmpty"];
+        assert_eq!(decl.metadata.as_ref().unwrap().text("title"), Some("Text"));
+        assert!(
+            matches!(decl.ty.kind, TypeKind::Refined(_)),
+            "the where follows the metadata"
+        );
+        let goal = &schema.root.fields["goal"];
+        assert_eq!(
+            goal.metadata.as_ref().unwrap().text("description"),
+            Some("What to do.")
+        );
+        let port = &schema.root.fields["port"];
+        let metadata = port.metadata.as_ref().unwrap();
+        assert!(metadata.flag("deprecated"), "newlines separate the entries");
+        assert_eq!(port.env.as_ref().unwrap().name, "PORT");
+        assert!(port.default.is_some());
+    }
+
+    #[test]
+    fn test_parse_schema_rejects_misplaced_metadata() {
+        let error = |src: &str| parse(src).unwrap_err().kind;
+        assert_eq!(
+            error("x: Int @metadata { a = 1 } @metadata { b = 2 }"),
+            SyntaxErrorKind::DuplicateKey("@metadata".to_owned())
+        );
+        assert_eq!(
+            error("x: Int @env(\"X\") @metadata {} @env(\"Y\")"),
+            SyntaxErrorKind::DuplicateKey("@env".to_owned())
+        );
+        assert_eq!(
+            error("type T = Int @env(\"X\")"),
+            SyntaxErrorKind::EnvOnType
+        );
+        assert!(matches!(
+            error("x: Int @metadata \"text\""),
+            SyntaxErrorKind::UnexpectedToken(_)
+        ));
+        assert!(
+            matches!(
+                error("x: Int where it > 0 @metadata {}"),
+                SyntaxErrorKind::UnexpectedToken(_)
+            ),
+            "metadata comes before `where`"
         );
     }
 

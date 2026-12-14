@@ -19,9 +19,11 @@ cli = [
     "dep:lsp-types",
     "dep:semver",
     "dep:serde_json",
+    "json-schema",
     "load",
     "protocol",
 ]
+json-schema = ["dep:darl-json", "dep:serde_json"]
 load = [
     "dep:darl-json",
     "dep:darl-kdl",
