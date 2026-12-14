@@ -4,7 +4,7 @@ Load configurations written in Darl, JSON, TOML, YAML, or KDL, check them agains
 
 ```elixir
 def deps do
-  [{:darl, "~> 0.1.0"}]
+  [{:darl, "~> 0.2.0"}]
 end
 ```
 

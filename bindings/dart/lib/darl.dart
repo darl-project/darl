@@ -118,7 +118,7 @@ Object? loadText(
   onWarning: onWarning,
 );
 
-/// The darl library's version, such as "0.1.0".
+/// The darl library's version, such as "0.2.0".
 String version() => _native.version().toDartString();
 
 Object? _request(

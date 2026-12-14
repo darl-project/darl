@@ -1,6 +1,6 @@
 # Darl language specification
 
-Version 0.1.0 (draft)
+Version 0.2.0 (draft)
 
 **Status:** draft. This specification describes the language that the reference implementation in this repository accepts. The language may still change in incompatible ways before version 1.0.
 
@@ -121,7 +121,7 @@ path_text  ::= (any character except LF)+        (* leading and trailing blanks 
 - Any other `#:name` line before the first item is a warning, `DRL0028`, so that names stay free for future directives. It is otherwise read as a comment.
 
 ```text
-#:darl 0.1
+#:darl 0.2
 #:schema ./server.schema.darl
 
 name = "api-gateway"
@@ -799,7 +799,7 @@ type_decl   ::= "type" Name "=" type ("where" expr)?
 ```
 
 ```text
-#:darl 0.1
+#:darl 0.2
 
 type Port = Int where 1 <= it <= 65535
 
@@ -1969,25 +1969,25 @@ This chapter says how versions of this specification are named and what a versio
 
 ### 7.1 This version
 
-This document is version 0.1.0 of the Darl language specification, a draft. It describes the language as the reference implementation accepts it today.
+This document is version 0.2.0 of the Darl language specification, a draft. It describes the language as the reference implementation accepts it today.
 
 ### 7.2 Version names
 
-A version is named `major.minor.patch`, three non-negative integers joined by `.`, such as `0.1.0` or `1.2.2`, as TOML and YAML name theirs.
+A version is named `major.minor.patch`, three non-negative integers joined by `.`, such as `0.2.0` or `1.2.2`, as TOML and YAML name theirs.
 
 - A patch version, such as `1.2.3` after `1.2.2`, changes only the text of this specification: corrections and clarifications. It never changes which files are valid or what they mean, so tools and files do not tell patch versions apart.
 - A minor version, such as `1.3` after `1.2`, may only add to the language: new forms that were errors before, new diagnostic codes, and new readings of values that were errors before. A file that is valid under one minor version is valid under every later minor version of the same major version and means the same thing.
 - A new builtin type name enters only as a prelude type, which a schema's own `type` declaration of that name shadows, so no schema that declares the name becomes invalid. A new reserved word is contextual and means something only where it was an error before, as `import` does only before a string.
 - The value keywords are `true`, `false`, and `null`, fixed for a major version: every other bare word in a value position is a symbol, so a minor version adds no bare value literal, which would change what an existing symbol means.
 - A major version may change the meaning of valid files or make them invalid.
-- While the major version is `0`, the language is a draft and any minor version may change it. Version 0.1 changed it: a value follows `=`, where 0.0 wrote it after `:`.
+- While the major version is `0`, the language is a draft and any minor version may change it. Version 0.1 changed it: a value follows `=`, where 0.0 wrote it after `:`. Version 0.2 changed it again: a schema field writes its type, which is no longer inferred from a default ([section 4.5](#45-no-data-in-schemas)). Data files read the same, so a tool reading 0.2 also reads 0.1.
 
 ### 7.3 The `#:darl` header
 
-A file may name the version it was written for in a `#:darl` header, its first directive ([section 1.4](#14-directives)). The header names the major and minor version only, as YAML's `%YAML 1.2` directive does, since a patch version never changes what a file means: a file written for version 0.1.0 starts with `#:darl 0.1`.
+A file may name the version it was written for in a `#:darl` header, its first directive ([section 1.4](#14-directives)). The header names the major and minor version only, as YAML's `%YAML 1.2` directive does, since a patch version never changes what a file means: a file written for version 0.2.0 starts with `#:darl 0.2`.
 
 ```text
-#:darl 0.1
+#:darl 0.2
 #:schema ./server.schema.darl
 
 name = "api-gateway"

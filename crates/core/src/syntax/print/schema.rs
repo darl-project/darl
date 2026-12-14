@@ -417,7 +417,7 @@ port: Int @env(\"PORT\") @metadata { deprecated = true } = 80 where it > 0
     #[test]
     fn test_print_schema_keeps_comments_with_their_items() {
         let text = "\
-#:darl 0.1
+#:darl 0.2
 
 # Ports.
 type Port = Int

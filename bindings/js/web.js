@@ -34,7 +34,7 @@ export function load(text, options = {}) {
   return result.value;
 }
 
-/** This package's version, such as `0.1.0`. */
+/** This package's version, such as `0.2.0`. */
 export function version() {
   return nativeVersion();
 }

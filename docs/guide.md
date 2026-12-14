@@ -15,7 +15,7 @@ This installs the `darl` command; `cargo install --git https://github.com/darlla
 A schema says what a configuration may contain. Save this as `server.schema.darl`:
 
 ```text
-#:darl 0.1
+#:darl 0.2
 
 type Port = Int where 1 <= it <= 65535
 
@@ -50,7 +50,7 @@ ok: server.schema.darl is a valid schema
 Save this as `server.darl`. The `#:schema` line names the schema, so you do not have to pass it:
 
 ```text
-#:darl 0.1
+#:darl 0.2
 #:schema ./server.schema.darl
 
 host = "10.0.0.1"

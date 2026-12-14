@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn test_print_document_keeps_a_files_own_types() {
         let src = "\
-#:darl 0.1
+#:darl 0.2
 
 type Port = Int where 1 <= it && it <= 65535
 
