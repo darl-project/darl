@@ -9,13 +9,42 @@ use darl_core::sema::{lint_layers, lint_value};
 use darl_core::syntax::{Document, InlineTypes, parse};
 use darl_core::value::{Format, Source, SourceId, SourceMap, Value};
 use darl_json::{read_json, read_json_template};
+#[cfg(feature = "kdl")]
 use darl_kdl::{KdlOptions, read_kdl_with};
+#[cfg(feature = "toml")]
 use darl_toml::{read_toml, read_toml_template};
+#[cfg(feature = "yaml")]
 use darl_yaml::{
     lint_yaml, read_yaml, read_yaml_documents, read_yaml_documents_template, read_yaml_template,
 };
 
 use super::error::{LoadError, Result};
+
+// ========================================================================
+// Constants
+// ========================================================================
+
+/// The formats this build leaves out, each with the feature that adds it.
+const LEFT_OUT: &[LeftOut] = &[
+    #[cfg(not(feature = "kdl"))]
+    LeftOut {
+        feature: "kdl",
+        format: Format::Kdl,
+        name: "KDL",
+    },
+    #[cfg(not(feature = "toml"))]
+    LeftOut {
+        feature: "toml",
+        format: Format::Toml,
+        name: "TOML",
+    },
+    #[cfg(not(feature = "yaml"))]
+    LeftOut {
+        feature: "yaml",
+        format: Format::Yaml,
+        name: "YAML",
+    },
+];
 
 // ========================================================================
 // Data Structures
@@ -24,6 +53,13 @@ use super::error::{LoadError, Result};
 /// A format's translation into the IR, reading past the values its rules
 /// reject.
 type ReadFn = fn(SourceId, &str) -> Result<Read<Value>, Diagnostic>;
+
+/// A format whose bridge this build leaves out.
+struct LeftOut {
+    feature: &'static str,
+    format: Format,
+    name: &'static str,
+}
 
 /// A configuration to read: a file, or text held in memory.
 #[derive(Debug, Clone)]
@@ -173,24 +209,26 @@ fn parse_config(
     path: &Path,
     options: ReadOptions,
 ) -> Result<Config, Diagnostic> {
-    let (json, toml, yaml): (ReadFn, ReadFn, ReadFn) = if options.template {
-        (read_json_template, read_toml_template, read_yaml_template)
-    } else {
-        (read_json, read_toml, read_yaml)
-    };
-    let kdl_options = KdlOptions {
-        repeats_as_lists: options.guided,
-        template: options.template,
-    };
     match format {
-        Format::Json => json(id, text).map(Config::read),
+        Format::Json => pick(options, read_json, read_json_template)(id, text).map(Config::read),
         Format::Darl => parse(id, text)
             .map(|document| Config::darl(document, path))
             .map_err(|error| error.to_diagnostic(id)),
-        Format::Toml => toml(id, text).map(Config::read),
-        Format::Kdl => read_kdl_with(id, text, kdl_options).map(Config::read),
-        Format::Yaml => yaml(id, text).map(Config::read),
-        Format::Env => unreachable!("registering a source refuses the environment format"),
+        #[cfg(feature = "toml")]
+        Format::Toml => pick(options, read_toml, read_toml_template)(id, text).map(Config::read),
+        #[cfg(feature = "kdl")]
+        Format::Kdl => {
+            let kdl_options = KdlOptions {
+                repeats_as_lists: options.guided,
+                template: options.template,
+            };
+            read_kdl_with(id, text, kdl_options).map(Config::read)
+        }
+        #[cfg(feature = "yaml")]
+        Format::Yaml => pick(options, read_yaml, read_yaml_template)(id, text).map(Config::read),
+        _ => unreachable!(
+            "registering a source refuses the environment and the formats this build leaves out"
+        ),
     }
 }
 
@@ -216,11 +254,7 @@ pub fn read_documents(
         });
     }
     let (id, text) = read_source(sources, path, Format::Yaml)?;
-    Ok(if template {
-        read_yaml_documents_template(id, &text)
-    } else {
-        read_yaml_documents(id, &text)
-    })
+    Ok(yaml_documents(id, &text, template))
 }
 
 /// Reads the configuration files, lowest precedence first. The schema
@@ -262,18 +296,15 @@ pub fn read_files(
     if let [only] = registered.as_slice()
         && only.format == Format::Yaml
     {
-        let read = if options.template {
-            read_yaml_documents_template(only.id, &only.text)
-        } else {
-            read_yaml_documents(only.id, &only.text)
-        };
-        return Ok(read.map(|read| {
-            files.warnings = read.value.iter().flat_map(lint_file).collect();
-            files.layers = read.value;
-            files.problems = read.problems;
-            files.stream = true;
-            files
-        }));
+        return Ok(
+            yaml_documents(only.id, &only.text, options.template).map(|read| {
+                files.warnings = read.value.iter().flat_map(lint_file).collect();
+                files.layers = read.value;
+                files.problems = read.problems;
+                files.stream = true;
+                files
+            }),
+        );
     }
     for config in &registered {
         match parse_config(
@@ -324,6 +355,7 @@ fn register(sources: &mut SourceMap, config: &ConfigSource) -> Result<Registered
                     expected: "a configuration file format",
                 });
             }
+            built_with(config.format, Path::new(&config.name))?;
             let id = sources.add(Source::new(&*config.name, config.format, &*config.text));
             Ok(Registered {
                 format: config.format,
@@ -335,15 +367,54 @@ fn register(sources: &mut SourceMap, config: &ConfigSource) -> Result<Registered
     }
 }
 
-/// The format `path`'s extension names.
+/// The format `path`'s extension names, which this build must read.
 fn format_of(path: &Path) -> Result<Format> {
     let extension = path
         .extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or_default();
-    Format::from_extension(extension).ok_or_else(|| LoadError::UnknownFormat {
+    let format = Format::from_extension(extension).ok_or_else(|| LoadError::UnknownFormat {
         path: path.to_owned(),
-    })
+    })?;
+    built_with(format, path)?;
+    Ok(format)
+}
+
+/// Refuses `format` when this build leaves its bridge out.
+fn built_with(format: Format, path: &Path) -> Result<()> {
+    match LEFT_OUT.iter().find(|left_out| left_out.format == format) {
+        Some(left_out) => Err(LoadError::FormatNotBuilt {
+            feature: left_out.feature,
+            format: left_out.name,
+            path: path.to_owned(),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// The reader `options` call for: `template` when strings may hold holes.
+fn pick(options: ReadOptions, plain: ReadFn, template: ReadFn) -> ReadFn {
+    if options.template { template } else { plain }
+}
+
+/// Every document of the YAML stream `text`, registered as `id`.
+#[cfg(feature = "yaml")]
+fn yaml_documents(
+    id: SourceId,
+    text: &str,
+    template: bool,
+) -> Result<Read<Vec<Value>>, Diagnostic> {
+    if template {
+        read_yaml_documents_template(id, text)
+    } else {
+        read_yaml_documents(id, text)
+    }
+}
+
+/// Never called: `format_of` refuses YAML in a build without it.
+#[cfg(not(feature = "yaml"))]
+fn yaml_documents(_: SourceId, _: &str, _: bool) -> Result<Read<Vec<Value>>, Diagnostic> {
+    unreachable!("a build without YAML refuses YAML files before reading them")
 }
 
 /// Reads `path` and registers it in `sources` as `format`.
@@ -360,7 +431,69 @@ fn read_source(sources: &mut SourceMap, path: &Path, format: Format) -> Result<(
 /// in the order they appear in the file.
 fn lint_file(value: &Value) -> Vec<Diagnostic> {
     let mut warnings = lint_value(value);
+    #[cfg(feature = "yaml")]
     warnings.extend(lint_yaml(value));
     warnings.sort_by_key(|warning| warning.labels.first().map(|label| label.span.start));
     warnings
+}
+
+// ========================================================================
+// Tests
+// ========================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `text` in `format`, held in memory as `name`.
+    fn text(format: Format, name: &str, text: &str) -> ConfigSource {
+        ConfigSource::Text(ConfigText {
+            format,
+            name: name.to_owned(),
+            text: text.to_owned(),
+        })
+    }
+
+    #[test]
+    fn test_read_files_reads_darl_and_json_layers() {
+        let configs = [
+            text(Format::Darl, "base.darl", "port = 80\n"),
+            text(Format::Json, "local.json", r#"{ "port": 8080 }"#),
+        ];
+        let files = read_files(&mut SourceMap::new(), &configs, ReadOptions::default())
+            .unwrap()
+            .unwrap();
+        assert_eq!(files.layers.len(), 2);
+        assert!(files.problems.is_empty(), "{:?}", files.problems);
+    }
+
+    #[cfg(not(feature = "toml"))]
+    #[test]
+    fn test_read_config_names_the_feature_a_left_out_format_needs() {
+        let error = read_config(
+            &mut SourceMap::new(),
+            Path::new("app.toml"),
+            ReadOptions::default(),
+        )
+        .err()
+        .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "cannot read app.toml: darl was built without TOML support; enable the `toml` feature"
+        );
+    }
+
+    #[cfg(not(feature = "toml"))]
+    #[test]
+    fn test_read_files_refuses_text_in_a_left_out_format() {
+        let configs = [text(Format::Toml, "app.toml", "port = 80\n")];
+        let error = read_files(&mut SourceMap::new(), &configs, ReadOptions::default()).err();
+        assert!(matches!(
+            error,
+            Some(LoadError::FormatNotBuilt {
+                feature: "toml",
+                ..
+            })
+        ));
+    }
 }

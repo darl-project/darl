@@ -24,16 +24,13 @@ cli = [
     "protocol",
 ]
 json-schema = ["dep:darl-json", "dep:serde_json"]
-load = [
-    "dep:darl-json",
-    "dep:darl-kdl",
-    "dep:darl-toml",
-    "dep:darl-yaml",
-    "dep:serde_json",
-    "dep:thiserror",
-]
+kdl = ["dep:darl-kdl", "load-core"]
+load = ["kdl", "load-core", "toml", "yaml"]
+load-core = ["dep:darl-json", "dep:serde_json", "dep:thiserror"]
 protocol = ["darl-core/protocol"]
 serde = ["darl-core/serde"]
+toml = ["dep:darl-toml", "load-core"]
+yaml = ["dep:darl-yaml", "load-core"]
 
 [dependencies]
 clap = { workspace = true, optional = true }

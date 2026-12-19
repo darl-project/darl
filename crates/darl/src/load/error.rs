@@ -18,6 +18,15 @@ pub enum LoadError {
     /// A `PATH=VALUE` assignment that cannot be applied.
     #[error(transparent)]
     Assign(#[from] AssignError),
+    /// A configuration in a format whose bridge this build leaves out.
+    #[error(
+        "cannot read {path}: darl was built without {format} support; enable the `{feature}` feature"
+    )]
+    FormatNotBuilt {
+        feature: &'static str,
+        format: &'static str,
+        path: PathBuf,
+    },
     /// A schema, or a schema it imports, that cannot be read.
     #[error(transparent)]
     Import(#[from] ImportError),

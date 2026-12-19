@@ -68,8 +68,8 @@ jobs:
         run: make test
       - name: Docs
         run: make doc
-      - name: Library without the command
-        run: cargo check -p darl --no-default-features --locked
+      - name: Library feature sets
+        run: make features
 
   editors:
     name: Editor packages

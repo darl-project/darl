@@ -12,6 +12,7 @@ use darl_core::sema::{
 };
 use darl_core::syntax::InlineTypes;
 use darl_core::value::{SourceMap, Value};
+#[cfg(feature = "kdl")]
 use darl_kdl::apply_schema;
 
 use super::error::{LoadError, Result};
@@ -194,7 +195,9 @@ pub fn evaluate(sources: &mut SourceMap, request: &Request) -> Result<Evaluation
     }
     warnings.extend(schema_problems);
     // The KDL guide follows the top-level fields, which a document type
-    // replaces.
+    // replaces. It leaves other formats' values as they are, so a build
+    // without KDL has nothing for it to do.
+    #[cfg(feature = "kdl")]
     if let Some(schema) = schema.as_ref().filter(|schema| schema.document.is_none()) {
         let settled: Result<Vec<Value>, Diagnostic> = files
             .layers

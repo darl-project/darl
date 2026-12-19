@@ -1,6 +1,6 @@
 # Everyday tasks and the release steps; CI runs the same checks.
 
-.PHONY: build release all help lint test doc bindings bindings-test editors-test release-checks pre-publish publish
+.PHONY: build release all help lint test doc features bindings bindings-test editors-test release-checks pre-publish publish
 
 # The `darl` binary, from the darl package. A plain `make` builds it
 # unoptimized, for development.
@@ -11,7 +11,7 @@ build: ## Build target/debug/darl (the default)
 release: ## Build an optimized target/release/darl
 	cargo build -p darl --release --locked
 
-all: lint test doc ## Run lint, test, and doc
+all: lint test doc features ## Run lint, test, doc, and features
 
 # Each target with its `##` description.
 help: ## List the targets
@@ -31,6 +31,20 @@ test: ## Run every test
 # its `darl` C library.
 doc: ## Build the library docs
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --lib --exclude darl-c --all-features --no-deps --locked
+
+# The darl library's feature sets, which lint and test, with every feature
+# on, never build: the library alone, each loading feature alone, and the
+# set a program that checks JSON with serde values uses. The tests of
+# `load-core` alone cover reading with the other formats left out.
+DARL_FEATURE_SETS := load-core load-core,json-schema,serde kdl toml yaml load
+
+features: ## Lint the darl library with each feature set
+	cargo clippy -p darl --lib --no-default-features --locked -- -D warnings
+	for features in $(DARL_FEATURE_SETS); do \
+		cargo clippy -p darl --all-targets --no-default-features --features $$features --locked \
+			-- -D warnings || exit 1; \
+	done
+	cargo test -p darl --lib --no-default-features --features load-core --locked
 
 # Where binding builds and tests write, under target/.
 BINDINGS_OUT := target/bindings
