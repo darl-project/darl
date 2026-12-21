@@ -18,7 +18,7 @@ parallelism {
     tensor: Int where 1 <= it <= 8
     pipeline: Int where parent.model.num_layers % it == 0
     data: Int where it >= 1
-    world_size: GpuCount where it == tensor * pipeline * data
+    gpus: GpuCount where it == tensor * pipeline * data
 }
 
 batch {

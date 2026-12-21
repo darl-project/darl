@@ -1,12 +1,12 @@
 # Darl
 
-Darl is a typed data representation language, where types are schemas. It checks configurations written in Darl, JSON, TOML, YAML, or KDL against a schema: types, required and unknown keys, defaults, and cross-field constraints such as `world_size == tensor * pipeline * data`, with every error pointing at the line that caused it.
+Darl is a typed data representation language, where types are schemas. It checks configurations written in Darl, JSON, TOML, YAML, or KDL against a schema: types, required and unknown keys, defaults, and cross-field constraints such as `gpus == tensor * pipeline * data`, with every error pointing at the line that caused it.
 
 > **Status:** experimental. The `darl` tool is version 0.2.0 and implements version 0.2.0 of the language; both may still change in incompatible ways before 1.0.
 
 ## Why Darl
 
-Configuration is the input every program trusts and few programs check. A misspelled key is silently ignored. A value that is valid on its own breaks in combination with others: eight-way tensor parallelism, four pipeline stages, two data replicas, and a world size of 63. The failure shows up at runtime, sometimes hours into a job, and the error names the code that read the value, not the line that wrote it.
+Configuration is the input every program trusts and few programs check. A misspelled key is silently ignored. A value that is valid on its own breaks in combination with others: eight-way tensor parallelism, four pipeline stages, two data replicas, and 48 GPUs. The failure shows up at runtime, sometimes hours into a job, and the error names the code that read the value, not the line that wrote it.
 
 The usual answers each cover part of this:
 
@@ -33,7 +33,7 @@ parallelism {
   tensor: Int where 1 <= it <= 8
   pipeline: Int
   data: Int where it >= 1
-  world_size: Int where it == tensor * pipeline * data
+  gpus: Int where it == tensor * pipeline * data
 }
 
 precision: Precision = bf16
@@ -50,7 +50,7 @@ parallelism {
   tensor = 8
   pipeline = 4
   data = 2
-  world_size = 64
+  gpus = 64
 }
 
 checkpoint_every = 30m
@@ -61,7 +61,7 @@ Or an existing JSON, TOML, YAML, or KDL file, checked the same way. This one mis
 
 ```json
 {
-  "parallelism": { "tensor": 8, "pipeline": 4, "data": 2, "world_size": 64 },
+  "parallelism": { "tensor": 8, "pipeline": 4, "data": 2, "gpus": 64 },
   "checkpoint_every": "30m",
   "precision": "bf61",
   "data_pth": "/datasets/pile"

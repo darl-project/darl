@@ -11,7 +11,7 @@ num_layers = 32
 tensor = 8
 pipeline = 4
 data = 2
-world_size = 64
+gpus = 64
 
 [batch]
 global = 1024

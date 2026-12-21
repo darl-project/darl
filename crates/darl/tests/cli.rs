@@ -131,12 +131,12 @@ fn test_check_prints_json_lines() {
         .map(|line| serde_json::from_str(line).expect("each line is JSON"))
         .collect();
     assert_eq!(lines.len(), 6);
-    let world_size = lines
+    let gpus = lines
         .iter()
-        .find(|d| d["message"].as_str().unwrap().contains("world_size"))
-        .expect("world_size violation");
-    assert_eq!(world_size["code"], "DRL2001");
-    assert_eq!(world_size["labels"][0]["line"], 3);
+        .find(|d| d["message"].as_str().unwrap().contains("gpus"))
+        .expect("gpus violation");
+    assert_eq!(gpus["code"], "DRL2001");
+    assert_eq!(gpus["labels"][0]["line"], 3);
 }
 
 #[test]
@@ -622,7 +622,7 @@ fn test_infer_schema_infers_a_schema_its_samples_pass() {
         "{text}"
     );
     assert!(
-        text.contains("world_size: Int") && text.contains("name: String"),
+        text.contains("gpus: Int") && text.contains("name: String"),
         "{text}"
     );
     for sample in &samples {

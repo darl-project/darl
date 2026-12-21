@@ -1529,7 +1529,7 @@ An integer here is a value that came from an Int, or a sum, difference, or produ
 
 ```text
 num_heads: Int where hidden_size % it == 0
-world_size: Int where it == tensor * pipeline * data
+gpus: Int where it == tensor * pipeline * data
 x: Int where -7 / 2 == -3 && -7 % 2 == -1        # holds
 x: Decimal where it / 2 == 1                     # DRL2008: `/` needs integers
 ```
