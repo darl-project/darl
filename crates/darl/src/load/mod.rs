@@ -12,10 +12,12 @@ mod env;
 mod layers;
 
 // Checking
+mod codes;
 mod evaluate;
 mod json;
 mod report;
 
+pub use codes::{CODES_PAGE, code_meaning, code_section};
 pub use env::ENV_CODES;
 pub use error::{LoadError, Result};
 pub use evaluate::{
@@ -24,4 +26,4 @@ pub use evaluate::{
 };
 pub use files::{Config, ConfigSource, ConfigText, ReadOptions, load_config, load_documents};
 pub use json::check_json;
-pub use report::diagnostic_json;
+pub use report::{SarifTool, diagnostic_json, sarif_log};

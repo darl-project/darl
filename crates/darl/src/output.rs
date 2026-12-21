@@ -3,13 +3,12 @@
 //! and deferred contracts as JSON for loaders and as SMT-LIB 2 scripts for
 //! external solvers.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path as FilePath;
 
 use color_eyre::eyre::WrapErr;
-use darl::diagnostic::{Code, Diagnostic, Label, Severity, render_human};
-use darl::load::diagnostic_json;
+use darl::diagnostic::{Diagnostic, Severity, render_human};
+use darl::load::{SarifTool, diagnostic_json, sarif_log};
 use darl::protocol::residual_json;
 use darl::sema::{Condition, Contract, residual_query};
 use darl::syntax::print_expr;
@@ -17,19 +16,13 @@ use darl::value::{SourceMap, path_text};
 use darl_json::to_json;
 use serde_json::{Map, Value as JsonValue, json};
 
-use super::explain::meaning;
 use super::{OutputFormat, Result};
 
 // ========================================================================
 // Constants
 // ========================================================================
 
-const SARIF_SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
-const SARIF_VERSION: &str = "2.1.0";
-const SARIF_COLUMN_KIND: &str = "unicodeCodePoints";
 const TOOL_NAME: &str = "darl";
-/// Where each code's section is, from the repository's root, as a link.
-const CODES_PAGE_PATH: &str = "blob/main/crates/darl/docs/codes.md";
 
 // ========================================================================
 // Reporting
@@ -53,7 +46,12 @@ pub(crate) fn report(
             }
         }
         OutputFormat::Sarif => {
-            let log = sarif_log(diagnostics, sources);
+            let tool = SarifTool {
+                information_uri: Some(env!("CARGO_PKG_REPOSITORY")),
+                name: TOOL_NAME,
+                version: env!("CARGO_PKG_VERSION"),
+            };
+            let log = sarif_log(diagnostics, sources, &tool);
             println!(
                 "{}",
                 serde_json::to_string_pretty(&log).expect("a JSON value serializes")
@@ -64,98 +62,6 @@ pub(crate) fn report(
         .iter()
         .filter(|diagnostic| diagnostic.severity == Severity::Error)
         .count()
-}
-
-// ========================================================================
-// SARIF
-// ========================================================================
-
-/// One SARIF 2.1.0 run: a rule for each code reported, with its meaning
-/// and a link to its section of `docs/codes.md`, and a result for each
-/// diagnostic. Columns count Unicode characters, as diagnostics do.
-fn sarif_log(diagnostics: &[Diagnostic], sources: &SourceMap) -> JsonValue {
-    let codes: BTreeSet<Code> = diagnostics
-        .iter()
-        .map(|diagnostic| diagnostic.code)
-        .collect();
-    let rules: Vec<JsonValue> = codes.iter().map(|code| sarif_rule(*code)).collect();
-    let results: Vec<JsonValue> = diagnostics
-        .iter()
-        .map(|diagnostic| sarif_result(diagnostic, sources))
-        .collect();
-    json!({
-        "$schema": SARIF_SCHEMA,
-        "version": SARIF_VERSION,
-        "runs": [{
-            "tool": {
-                "driver": {
-                    "name": TOOL_NAME,
-                    "version": env!("CARGO_PKG_VERSION"),
-                    "informationUri": env!("CARGO_PKG_REPOSITORY"),
-                    "rules": rules,
-                },
-            },
-            "columnKind": SARIF_COLUMN_KIND,
-            "results": results,
-        }],
-    })
-}
-
-fn sarif_rule(code: Code) -> JsonValue {
-    let anchor = format!("{code}-{}", code.name()).to_lowercase();
-    json!({
-        "id": code.to_string(),
-        "name": code.name(),
-        "shortDescription": { "text": meaning(code).unwrap_or(code.name()) },
-        "helpUri": format!("{}/{CODES_PAGE_PATH}#{anchor}", env!("CARGO_PKG_REPOSITORY")),
-    })
-}
-
-fn sarif_result(diagnostic: &Diagnostic, sources: &SourceMap) -> JsonValue {
-    let level = match diagnostic.severity {
-        Severity::Error => "error",
-        Severity::Info => "note",
-        Severity::Warning => "warning",
-    };
-    let text = [diagnostic.message.as_str()]
-        .into_iter()
-        .chain(diagnostic.notes.iter().map(String::as_str))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut locations = diagnostic
-        .labels
-        .iter()
-        .map(|label| sarif_location(label, sources));
-    let primary: Vec<JsonValue> = locations.next().into_iter().collect();
-    let related: Vec<JsonValue> = locations.collect();
-    json!({
-        "ruleId": diagnostic.code.to_string(),
-        "level": level,
-        "message": { "text": text },
-        "locations": primary,
-        "relatedLocations": related,
-    })
-}
-
-fn sarif_location(label: &Label, sources: &SourceMap) -> JsonValue {
-    let source = sources.get(label.source);
-    let start = source.locate(label.span.start);
-    let end = source.locate(label.span.end);
-    let mut location = json!({
-        "physicalLocation": {
-            "artifactLocation": { "uri": source.name() },
-            "region": {
-                "startLine": start.line,
-                "startColumn": start.column,
-                "endLine": end.line,
-                "endColumn": end.column,
-            },
-        },
-    });
-    if let Some(message) = &label.message {
-        location["message"] = json!({ "text": message });
-    }
-    location
 }
 
 // ========================================================================

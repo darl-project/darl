@@ -13,16 +13,14 @@ use darl_kdl::CODES as KDL_CODES;
 use darl_toml::CODES as TOML_CODES;
 use darl_yaml::CODES as YAML_CODES;
 
+use darl::load::{ENV_CODES, code_section};
+
 use super::{ExplainArgs, Result};
-use darl::load::ENV_CODES;
 
 // ========================================================================
 // Constants
 // ========================================================================
 
-/// One section per code, headed `## DRL2004 unknown-key`.
-const CODES_PAGE: &str = include_str!("../docs/codes.md");
-const SECTION_START: &str = "## ";
 const CODE_PREFIX: &str = "DRL";
 
 // ========================================================================
@@ -32,7 +30,7 @@ const CODE_PREFIX: &str = "DRL";
 /// Prints the section of `docs/codes.md` for one code.
 pub(crate) fn run(args: &ExplainArgs) -> Result<ExitCode> {
     let code = find_code(&args.code)?;
-    let section = section(code).expect("every code has a section, as a test checks");
+    let section = code_section(code).expect("every code has a section, as a test checks");
     println!("{section}");
     Ok(ExitCode::SUCCESS)
 }
@@ -73,24 +71,6 @@ pub(crate) fn find_code(text: &str) -> Result<Code> {
     }
 }
 
-/// What `code` means: its section of `docs/codes.md` without the heading.
-pub(crate) fn meaning(code: Code) -> Option<&'static str> {
-    let section = section(code)?;
-    let (_, body) = section.split_once('\n')?;
-    Some(body.trim())
-}
-
-/// The section of `docs/codes.md` for `code`, heading included.
-fn section(code: Code) -> Option<&'static str> {
-    let heading = format!("{SECTION_START}{code} {}", code.name());
-    let start = CODES_PAGE.find(&format!("{heading}\n"))?;
-    let rest = &CODES_PAGE[start..];
-    let end = rest[heading.len()..]
-        .find(&format!("\n{SECTION_START}"))
-        .map_or(rest.len(), |end| heading.len() + end);
-    Some(rest[..end].trim_end())
-}
-
 // ========================================================================
 // Tests
 // ========================================================================
@@ -99,7 +79,12 @@ fn section(code: Code) -> Option<&'static str> {
 mod tests {
     use std::collections::BTreeSet;
 
+    use darl::load::CODES_PAGE;
+
     use super::*;
+
+    /// How `docs/codes.md` heads each code's section.
+    const SECTION_START: &str = "## ";
 
     #[test]
     fn test_every_code_has_one_name_and_one_section() {
@@ -113,7 +98,7 @@ mod tests {
                 code.name()
             );
             assert!(
-                section(code).is_some(),
+                code_section(code).is_some(),
                 "{code} {} has no section",
                 code.name()
             );
@@ -142,7 +127,7 @@ mod tests {
 
     #[test]
     fn test_section_stops_at_the_next_code() {
-        let text = section(find_code("DRL2004").unwrap()).unwrap();
+        let text = code_section(find_code("DRL2004").unwrap()).unwrap();
         assert!(text.starts_with("## DRL2004 unknown-key\n"), "{text}");
         assert!(!text.contains("DRL2005"), "{text}");
     }
