@@ -19,7 +19,7 @@ Darl is a schema language for the files you already have:
 
 - **Check, don't migrate.** One schema checks JSON, TOML, YAML, KDL, environment variables, and Darl's own syntax. Adopting Darl changes no configuration file.
 - **Constraints are types.** `Int where it == tensor * pipeline * data` is a type, so relations between fields are checked along with their shapes, and an error lists every value it read.
-- **Data stays data.** Configuration has no functions, loops, or recursion, and a schema's `def` only names an expression. Checking always ends, and a constraint that waits for a value supplied at deploy time can be handed to an SMT solver.
+- **Data stays data.** Configuration has no functions, loops, or recursion, and a schema's `def` only names an expression. Checking always ends, and a constraint that waits for a value supplied at deploy time can be handed to a prover.
 - **One checker in every language.** The command, the language server, and bindings for twenty languages share one implementation, so an application loading its configuration reports the same errors, at the same lines, as CI does.
 
 ## Example

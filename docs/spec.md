@@ -2017,7 +2017,7 @@ A breaking or unproven change is allowed when the version shows it, as SemVer an
 Each item records a choice a reader might expect to go the other way, and names the chapter that states it.
 
 1. **Predicate functions.** `sum`, `min`, `max`, `all`, `any`, and `count`, and the `=~` operator, are part of the language ([sections 5.5 and 5.6.1](#55-functions)). A pattern is a string literal rather than `/re/`, since `/` is division.
-2. **Symbolic checking.** The language checks ground values and defers what waits for a binding ([Checking](#6-checking)). Deciding deferred constraints for every binding, with a solver, is a tool's job; the reference tool writes them as SMT-LIB 2 for any solver.
+2. **Symbolic checking.** The language checks ground values and defers what waits for a binding ([Checking](#6-checking)). Deciding deferred constraints for every binding, with a solver, is a tool's job; the reference tool hands them to an external prover.
 3. **Map key types.** A key type must be a string type (`DRL2109`, [section 4.8.3](#483-maps)).
 4. **Reference cycles in predicates.** Allowed: each predicate reads the checked configuration, never another predicate's result, so a cycle between predicates has no effect.
 5. **Canonical path quoting.** A path segment is quoted when it is not an identifier, or when it is `true`, `false`, or `null`, which read as keywords bare.

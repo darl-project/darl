@@ -103,8 +103,8 @@ struct CheckConfigArgs {
     contracts: Option<PathBuf>,
     /// Write each deferred constraint as an SMT-LIB 2 script for an external
     /// solver, `contract-<n>.smt2` in this directory, numbered as in
-    /// `--contracts`.
-    #[arg(long, value_name = "DIR")]
+    /// `--contracts`. For debugging a prover, so not listed in `--help`.
+    #[arg(long, value_name = "DIR", hide = true)]
     smt: Option<PathBuf>,
     /// Decide the deferred constraints that ranges cannot with an external
     /// prover: a program that reads each residual as a JSON line and answers

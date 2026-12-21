@@ -60,7 +60,7 @@ pub(super) fn string_literal(text: &str) -> Result<String, String> {
             }
             c => {
                 return Err(format!(
-                    "`{}` is beyond the characters SMT-LIB strings hold",
+                    "`{}` is beyond the characters a prover's strings hold",
                     c.escape_unicode()
                 ));
             }
@@ -73,7 +73,7 @@ pub(super) fn string_literal(text: &str) -> Result<String, String> {
 /// `name` as a quoted SMT-LIB symbol, `|PORT|`, or why it cannot be one.
 pub(super) fn symbol(name: &str) -> Result<String, String> {
     if name.contains(['|', '\\']) {
-        return Err(format!("`{name}` cannot be an SMT-LIB symbol"));
+        return Err(format!("`{name}` cannot name a value for a prover"));
     }
     Ok(format!("|{name}|"))
 }

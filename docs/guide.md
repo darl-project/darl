@@ -135,7 +135,7 @@ A constraint that reads a hole with no value yet is deferred, and `--contracts c
 
 A residual that only compares each hole with literals, such as `8 <= v1` or `1 <= v1 <= 64`, is decided by its ranges with no other tool: it is proved when every value the hole's type allows meets it, and otherwise the deferral notice shows a value that fails, such as `fails when GPUS = 7`. A residual of another form, such as `8 % v1 == 0`, stays deferred.
 
-`--smt <dir>` writes each deferred residual as an SMT-LIB 2 script for any solver, and `--prover <command>` decides them with any program that speaks this protocol, one JSON object per line each way. For each residual, `darl` writes:
+`--prover <command>` decides deferred residuals with any program that speaks this protocol, one JSON object per line each way. For each residual, `darl` writes:
 
 ```json
 {"protocol": 1, "residual": {"condition": "8 <= v1", "variables": [{"name": "v1", "hole": "GPUS", "kind": "Int", "constraints": []}]}}
@@ -149,7 +149,7 @@ The prover answers with one of:
 {"verdict": "unknown", "reason": "too hard"}
 ```
 
-A request with no `protocol` key is version 1; a prover should answer `unknown` to a version newer than it reads. The `protocol` feature of the `darl` crate reads and writes these lines, and `darl::sema::residual_query` gives a residual's SMT-LIB form, so a prover written in Rust can reuse both.
+A request with no `protocol` key is version 1; a prover should answer `unknown` to a version newer than it reads. The `protocol` feature of the `darl` crate reads and writes these lines, and `darl::sema::residual_query` gives a residual's SMT-LIB form, so a prover written in Rust can reuse both. To see that form while debugging a prover, `--smt <dir>`, which `--help` does not list, writes each deferred residual as an SMT-LIB 2 script.
 
 A constraint that holds for every binding counts as proved; for one that fails, the deferral notice shows the binding. A kind is `Bool`, `Int`, `Decimal`, `String`, `Duration` (counted in nanoseconds), or `Size` (counted in bytes); a quantity of a schema's own units is a `Decimal` of its base unit.
 

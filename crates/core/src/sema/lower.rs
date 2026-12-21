@@ -167,7 +167,7 @@ impl Lowerer<'_> {
             )));
         }
         if op == BinaryOp::Matches {
-            return Err("`=~` has no SMT-LIB form yet".to_owned());
+            return Err("a prover cannot decide `=~` yet".to_owned());
         }
         let lhs = self.part(lhs)?;
         let rhs = self.part(rhs)?;
@@ -189,7 +189,7 @@ impl Lowerer<'_> {
                 Ok(Part::Term(ir::Term::bool(is_present)))
             }
             Function::Max | Function::Min | Function::Sum => Err(format!(
-                "`{}` over values not known yet has no SMT-LIB form",
+                "a prover cannot decide `{}` over values not known yet",
                 call.function
             )),
             Function::Len => match self.part(&call.args[0])? {
@@ -217,7 +217,7 @@ fn operand_part(operand: Operand) -> Result<Part, String> {
         Operand::Bool(b) => Part::Term(ir::Term::bool(b)),
         Operand::Bytes(bytes) => Part::Term(ir::Term::int(bytes, ir::Sort::Size)),
         Operand::Infinity(_) => {
-            return Err("it reads infinity, which SMT-LIB has no number for".to_owned());
+            return Err("it reads infinity, which a prover has no number for".to_owned());
         }
         Operand::Nanos(nanos) => Part::Term(ir::Term::int(nanos, ir::Sort::Duration)),
         Operand::Number(number) => Part::Term(number_term(&number)),
