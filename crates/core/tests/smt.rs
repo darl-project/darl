@@ -2,8 +2,12 @@
 //! variables, the assumptions declared types give, and the reasons a
 //! residual or a query is refused.
 
+use darl_core::ir::{self, BinaryOp, Sort, Term};
 use darl_core::schema::Expr;
-use darl_core::sema::{CheckOutcome, Condition, Residual, Variable, check, residual_query};
+use darl_core::sema::{
+    CheckOutcome, Condition, Residual, Variable, check, constraint_query, lower_residual,
+    residual_query,
+};
 use darl_core::syntax::{parse, parse_predicate, parse_schema, print_expr};
 use darl_core::value::{Format, Source, SourceMap};
 
@@ -171,4 +175,52 @@ limit: Int
             print_expr(&residual.condition)
         );
     }
+}
+
+#[test]
+fn test_lowering_settles_units_and_conversions_in_the_ir() {
+    let schema = "timeout: Duration where it <= 2m\nratio: Decimal where it > 1\n";
+    let constraints: Vec<ir::Constraint> = run(schema, "timeout = ${T}\nratio = ${R}\n")
+        .contracts
+        .into_iter()
+        .filter_map(|contract| contract.residual?.ok())
+        .map(|residual| lower_residual(&residual).expect("lowers"))
+        .collect();
+    let printed: Vec<(Vec<String>, String)> = constraints
+        .iter()
+        .map(|constraint| {
+            let assumptions = constraint.assumptions.iter().map(Term::to_string).collect();
+            (assumptions, constraint.condition.to_string())
+        })
+        .collect();
+    assert_eq!(
+        printed,
+        [
+            (
+                vec!["(v1 >= 0ns)".to_owned()],
+                "(v1 <= 120000000000ns)".to_owned()
+            ),
+            (Vec::new(), "(v1 > to_real(1))".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn test_constraint_query_refuses_a_constraint_that_is_not_well_formed() {
+    let int = Term::variable("v1", Sort::Int);
+    let real = Term::new(
+        ir::TermKind::Literal(ir::Literal::Real("0.5".parse().unwrap())),
+        Sort::Real,
+    );
+    let constraint = ir::Constraint {
+        assumptions: Vec::new(),
+        condition: Term::binary(BinaryOp::Lt, int, real, Sort::Bool),
+        variables: vec![ir::Variable {
+            hole: "N".to_owned(),
+            name: "v1".to_owned(),
+            sort: Sort::Int,
+        }],
+    };
+    let error = constraint_query(&constraint).expect_err("an Int and a Real do not compare");
+    assert!(error.starts_with("`(v1 < 0.5)`"), "{error}");
 }

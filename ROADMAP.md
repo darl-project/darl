@@ -16,7 +16,7 @@ Words a user defines should look and work like the ones the language provides.
 - [x] Move schema inference and the compatibility check out of the checker, into the `darl` command.
 - [x] Residual constraints: a deferred `where` clause is recorded with every known value written in and each unbound hole as a typed variable, written in `--contracts` JSON; the SMT encoder reads only the residual.
 - [x] `--prover <command>`: decide residuals with an external program over a JSON-lines protocol, and `check-compat --undecided` writes undecided refinement changes as residuals.
-- [x] Decide deferred constraints without a solver where ranges suffice, and leave solving to provers behind `--prover`: the versioned prover protocol in `darl::protocol` and the SMT-LIB encoding stay here, and solver sessions moved out of this repository, into `darl-knight`.
+- [x] Decide deferred constraints without a solver where ranges suffice, and leave solving to provers behind `--prover`: the versioned prover protocol in `darl::protocol` and the SMT-LIB encoding stay here, and solver sessions moved out of this repository.
 - [x] Every-item paths in predicates, such as `root.spec.containers[*].ports[*]`, so checks over any configuration can be written as Darl rules rather than in Rust.
 - [x] Traversal traits, `MapValue` for value trees and `VisitType` for schema types, replacing the recursion passes wrote for themselves.
 - [x] `VisitExpr` for predicate expressions, used by the validator, definition expansion, and the predicate checker. The evaluator and the printer still match on every expression, since each computes a result rather than visiting.

@@ -1,7 +1,6 @@
-//! What predicate expressions become in SMT-LIB: sorts, terms, and the
-//! literals and symbols that spell them.
+//! The SMT-LIB literals and symbols that spell constraint terms.
 
-use crate::value::{BigInt, Decimal, Quantity, ValueKind};
+use crate::value::{BigInt, Decimal};
 
 // ========================================================================
 // Constants
@@ -10,85 +9,6 @@ use crate::value::{BigInt, Decimal, Quantity, ValueKind};
 /// The last character SMT-LIB 2.6 strings can hold.
 const MAX_STRING_CHAR: u32 = 0x2FFFF;
 const DECIMAL_POINT: char = '.';
-const NANOS_UNIT: &str = "ns";
-const BYTES_UNIT: &str = "B";
-
-// ========================================================================
-// Data Structures
-// ========================================================================
-
-/// What an SMT-LIB term denotes. Durations and sizes are integers, in
-/// nanoseconds and bytes, kept apart so they never mix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Sort {
-    Bool,
-    Bytes,
-    Int,
-    Nanos,
-    Real,
-    String,
-}
-
-/// A predicate expression on its way to SMT-LIB.
-#[derive(Debug, Clone)]
-pub(super) enum Term {
-    /// A field the configuration does not have.
-    Absent,
-    /// A known value only `==` and `!=` apply to, such as a date.
-    Other(ValueKind),
-    /// A quantity whose meaning comes from what it is compared with.
-    Quantity(Quantity),
-    Smt(Smt),
-}
-
-/// An SMT-LIB term and what it denotes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Smt {
-    pub(super) sort: Sort,
-    pub(super) text: String,
-}
-
-// ========================================================================
-// Sort
-// ========================================================================
-
-impl Sort {
-    /// The SMT-LIB sort that holds it.
-    pub(super) fn smt_name(self) -> &'static str {
-        match self {
-            Self::Bool => "Bool",
-            Self::Bytes | Self::Int | Self::Nanos => "Int",
-            Self::Real => "Real",
-            Self::String => "String",
-        }
-    }
-
-    /// The Darl unit an integer of this sort counts.
-    pub(super) fn unit(self) -> Option<&'static str> {
-        match self {
-            Self::Bytes => Some(BYTES_UNIT),
-            Self::Nanos => Some(NANOS_UNIT),
-            Self::Bool | Self::Int | Self::Real | Self::String => None,
-        }
-    }
-}
-
-// ========================================================================
-// Smt
-// ========================================================================
-
-impl Smt {
-    pub(super) fn new(sort: Sort, text: impl Into<String>) -> Self {
-        Self {
-            sort,
-            text: text.into(),
-        }
-    }
-
-    pub(super) fn condition(text: impl Into<String>) -> Self {
-        Self::new(Sort::Bool, text)
-    }
-}
 
 // ========================================================================
 // Literals
@@ -158,17 +78,6 @@ pub(super) fn symbol(name: &str) -> Result<String, String> {
     Ok(format!("|{name}|"))
 }
 
-/// The value of an integer literal, as [`int_literal`] writes them.
-pub(super) fn int_literal_value(text: &str) -> Option<BigInt> {
-    match text
-        .strip_prefix("(- ")
-        .and_then(|rest| rest.strip_suffix(')'))
-    {
-        Some(digits) => digits.parse::<BigInt>().ok().map(|value| -value),
-        None => text.parse().ok(),
-    }
-}
-
 // ========================================================================
 // Tests
 // ========================================================================
@@ -196,11 +105,5 @@ mod tests {
             string_literal("a\"b\\c é").unwrap(),
             "\"a\"\"b\\u{5c}c \\u{e9}\""
         );
-    }
-
-    #[test]
-    fn test_int_literal_value_reads_negative_literals_back() {
-        let value: BigInt = "-42".parse().unwrap();
-        assert_eq!(int_literal_value(&int_literal(&value)), Some(value));
     }
 }

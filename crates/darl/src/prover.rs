@@ -1,6 +1,6 @@
 //! External provers: programs that decide the residual constraints ranges
-//! cannot, such as `darl-knight prove`, over the protocol of
-//! `darl::protocol`, so the deciding can live outside this repository.
+//! cannot, over the protocol of `darl::protocol`, so the deciding can live
+//! outside this repository.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};

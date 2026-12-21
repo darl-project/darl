@@ -13,6 +13,7 @@
 //!   what cannot be decided yet
 //! - `eval`: predicate evaluation
 //! - `residual`: deferred constraints with every known value written in
+//! - `lower`: residuals lowered into the constraint IR
 //! - `bounds`: clauses as ranges, and residuals decided by them
 //! - `smt`: residuals as SMT-LIB 2 queries for external solvers
 //! - `number`: exact arithmetic for predicates
@@ -28,6 +29,7 @@ mod eval;
 mod link;
 mod lint;
 mod load;
+mod lower;
 mod metadata;
 mod number;
 mod residual;
@@ -47,9 +49,10 @@ pub use check::{Bindings, CheckOutcome, Condition, Contract, HoleType, check, ch
 pub use codes::{KIND_CHANGED, PLAIN_SECRET, ROUNDED_DECIMAL, SAME_VALUE, UNSAFE_INTEGER};
 pub use lint::{lint_layers, lint_value};
 pub use load::{ImportError, Inline, load_schema, load_schema_text};
+pub use lower::lower_residual;
 pub use metadata::{metadata_keys, metadata_schema};
 pub use residual::{Residual, Variable, VariableKind, Verdict, refinement_residual};
-pub use smt::{SmtConstant, SmtQuery, residual_query};
+pub use smt::{SmtConstant, SmtQuery, constraint_query, residual_query};
 pub use validate::validate_schema;
 
 // Re-exports for tools built on the checker, such as `darl check-compat`

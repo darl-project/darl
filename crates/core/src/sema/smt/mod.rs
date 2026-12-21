@@ -1,23 +1,26 @@
-//! Residual constraints as SMT-LIB 2 queries, for an external solver. Each
-//! variable of a residual is a constant of the sort its kind gives, its
-//! constraints are assumptions, and the query asks for a binding that
-//! breaks the residual: `unsat` means it holds for every binding, and a
+//! Constraints as SMT-LIB 2 queries, for an external solver. Each variable
+//! of a constraint is a constant of the SMT-LIB sort holding its sort, its
+//! assumptions are assertions, and the query asks for a binding that
+//! breaks the constraint: `unsat` means it holds for every binding, and a
 //! model of `sat` is a binding that breaks it. A query is built from the
-//! residual alone, without the configuration or the schema.
+//! constraint alone, without the configuration or the schema.
 //!
 //! # Architecture
 //!
-//! - `terms`: sorts, terms, and SMT-LIB literals
-//! - `encode`: closed predicate expressions as SMT-LIB terms
+//! - `terms`: SMT-LIB literals and symbols
+//! - `encode`: constraint IR terms as SMT-LIB terms
 
 mod encode;
 mod terms;
 
 use std::collections::HashMap;
 
-use self::encode::ExprEncoder;
-use self::terms::{Smt, Sort, symbol};
-use super::residual::{Residual, VariableKind};
+use crate::ir::{Constraint, Sort, verify};
+
+use self::encode::TermEncoder;
+use self::terms::symbol;
+use super::lower::lower_residual;
+use super::residual::Residual;
 
 // ========================================================================
 // Data Structures
@@ -89,46 +92,50 @@ impl SmtQuery {
 
 /// `residual` as a query; the error says why it has no SMT-LIB form.
 pub fn residual_query(residual: &Residual) -> Result<SmtQuery, String> {
-    let mut variables = HashMap::new();
-    let mut constants = Vec::new();
-    let mut assumptions = Vec::new();
+    // A hole no symbol can name is reported before anything the
+    // constraint reads.
     for variable in &residual.variables {
-        let sort = sort_of(variable.kind);
+        symbol(&variable.hole)?;
+    }
+    constraint_query(&lower_residual(residual)?)
+}
+
+/// `constraint` as a query; the error says why it is not well formed or
+/// has no SMT-LIB form.
+pub fn constraint_query(constraint: &Constraint) -> Result<SmtQuery, String> {
+    verify(constraint).map_err(|error| error.to_string())?;
+    let mut symbols = HashMap::new();
+    let mut constants = Vec::new();
+    for variable in &constraint.variables {
         let symbol = symbol(&variable.hole)?;
-        // Durations and sizes are counts of nanoseconds and bytes.
-        if matches!(sort, Sort::Nanos | Sort::Bytes) {
-            assumptions.push(format!("(>= {symbol} 0)"));
-        }
-        variables.insert(variable.name.clone(), Smt::new(sort, symbol.clone()));
+        symbols.insert(variable.name.clone(), symbol.clone());
         constants.push(SmtConstant {
             name: variable.hole.clone(),
-            unit: sort.unit(),
-            sort: sort.smt_name(),
+            unit: variable.sort.unit(),
+            sort: smt_sort(variable.sort),
             symbol,
         });
     }
-    let encoder = ExprEncoder {
-        variables: &variables,
-    };
-    for variable in &residual.variables {
-        for constraint in &variable.constraints {
-            assumptions.push(encoder.condition(constraint)?);
-        }
-    }
+    let encoder = TermEncoder { symbols: &symbols };
+    let assumptions = constraint
+        .assumptions
+        .iter()
+        .map(|assumption| encoder.term(assumption))
+        .collect::<Result<_, _>>()?;
     Ok(SmtQuery {
         assumptions,
         constants,
-        goal: encoder.condition(&residual.condition)?,
+        goal: encoder.term(&constraint.condition)?,
     })
 }
 
-fn sort_of(kind: VariableKind) -> Sort {
-    match kind {
-        VariableKind::Bool => Sort::Bool,
-        VariableKind::Decimal => Sort::Real,
-        VariableKind::Duration => Sort::Nanos,
-        VariableKind::Int => Sort::Int,
-        VariableKind::Size => Sort::Bytes,
-        VariableKind::String => Sort::String,
+/// The SMT-LIB sort that holds values of `sort`: durations and sizes are
+/// integers.
+fn smt_sort(sort: Sort) -> &'static str {
+    match sort {
+        Sort::Bool => "Bool",
+        Sort::Duration | Sort::Int | Sort::Size => "Int",
+        Sort::Real => "Real",
+        Sort::String => "String",
     }
 }

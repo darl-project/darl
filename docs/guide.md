@@ -135,7 +135,7 @@ A constraint that reads a hole with no value yet is deferred, and `--contracts c
 
 A residual that only compares each hole with literals, such as `8 <= v1` or `1 <= v1 <= 64`, is decided by its ranges with no other tool: it is proved when every value the hole's type allows meets it, and otherwise the deferral notice shows a value that fails, such as `fails when GPUS = 7`. A residual of another form, such as `8 % v1 == 0`, stays deferred.
 
-`--smt <dir>` writes each deferred residual as an SMT-LIB 2 script for any solver, and `--prover <command>` decides them with any program that speaks this protocol, one JSON object per line each way, such as `darl-knight prove`. For each residual, `darl` writes:
+`--smt <dir>` writes each deferred residual as an SMT-LIB 2 script for any solver, and `--prover <command>` decides them with any program that speaks this protocol, one JSON object per line each way. For each residual, `darl` writes:
 
 ```json
 {"protocol": 1, "residual": {"condition": "8 <= v1", "variables": [{"name": "v1", "hole": "GPUS", "kind": "Int", "constraints": []}]}}

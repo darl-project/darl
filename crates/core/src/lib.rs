@@ -9,6 +9,8 @@
 //! - `diagnostic`: stable codes, source-located labels, and rendering
 //! - `schema`: schemas, type expressions, and the `where` predicate language
 //! - `syntax`: parsing and printing Darl text
+//! - `ir`: deferred constraints as typed terms with every meaning settled,
+//!   for tools to build on
 //! - `sema`: loading and validating schemas, checking configurations
 //!   against them, and the warnings any configuration gets
 //! - `protocol`: residuals and verdicts as JSON lines for external provers,
@@ -23,6 +25,9 @@ pub mod value;
 // Language
 pub mod schema;
 pub mod syntax;
+
+// Constraint IR
+pub mod ir;
 
 // Analysis
 pub mod sema;

@@ -107,9 +107,8 @@ struct CheckConfigArgs {
     #[arg(long, value_name = "DIR")]
     smt: Option<PathBuf>,
     /// Decide the deferred constraints that ranges cannot with an external
-    /// prover, such as `darl-knight prove`: a program that reads each
-    /// residual as a JSON line and answers with a verdict, as
-    /// `docs/guide.md` describes.
+    /// prover: a program that reads each residual as a JSON line and answers
+    /// with a verdict, as `docs/guide.md` describes.
     #[arg(long, value_name = "COMMAND")]
     prover: Option<String>,
     /// How long the prover may take for one constraint.
