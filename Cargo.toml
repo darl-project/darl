@@ -7,18 +7,18 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/darl-project/darl"
-version = "0.2.1"
+version = "0.2.2"
 
 [workspace.dependencies]
 clap = { version = "4", features = ["derive"] }
 color-eyre = "0.6"
 # Without the command; a crate adds the features it uses.
-darl = { path = "crates/darl", default-features = false, version = "0.2.1" }
-darl-core = { path = "crates/core", version = "0.2.1" }
-darl-json = { path = "crates/bridges/json", version = "0.2.1" }
-darl-kdl = { path = "crates/bridges/kdl", version = "0.2.1" }
-darl-toml = { path = "crates/bridges/toml", version = "0.2.1" }
-darl-yaml = { path = "crates/bridges/yaml", version = "0.2.1" }
+darl = { path = "crates/darl", default-features = false, version = "0.2.2" }
+darl-core = { path = "crates/core", version = "0.2.2" }
+darl-json = { path = "crates/bridges/json", version = "0.2.2" }
+darl-kdl = { path = "crates/bridges/kdl", version = "0.2.2" }
+darl-toml = { path = "crates/bridges/toml", version = "0.2.2" }
+darl-yaml = { path = "crates/bridges/yaml", version = "0.2.2" }
 globset = "0.4"
 indexmap = "2"
 kdl = { version = "6.7", default-features = false, features = ["span", "v1"] }
