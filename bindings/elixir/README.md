@@ -21,4 +21,4 @@ end
 config = Darl.load_text!(~s({"port": 80}), format: "json", schema_text: schema)
 ```
 
-`load_file!/2` and `load_text!/2` return the map or raise `Darl.Error`, whose `diagnostics` holds each diagnostic as a `Darl.Diagnostic` with its labels as `Darl.Label` structs. The options `:schema_text`, `:schema_name`, `:bindings`, `:env`, `:template`, and `:on_warning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+`load_file!/2` and `load_text!/2` return the map or raise `Darl.Error`, whose `diagnostics` holds each diagnostic as a `Darl.Diagnostic` with its labels as `Darl.Label` structs. The options `:schema_text`, `:schema_name`, `:bindings`, `:env`, `:template`, and `:on_warning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

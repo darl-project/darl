@@ -25,4 +25,4 @@ except DarlError as error:
   echo error.diagnostics[0].code
 ```
 
-`loadText` loads a configuration held as text, and the parameters `schemaText`, `bindings` (a JSON object), `env`, `templated` (the request's `template`), and `onWarning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+`loadText` loads a configuration held as text, and the parameters `schemaText`, `bindings` (a JSON object), `env`, `templated` (the request's `template`), and `onWarning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

@@ -8,7 +8,7 @@ maintainer: ["The Darl authors"]
 authors: ["The Darl authors"]
 license: "MIT OR Apache-2.0"
 homepage: "https://darl-lang.org"
-bug-reports: "https://github.com/darllang/darl/issues"
+bug-reports: "https://github.com/darl-project/darl/issues"
 depends: [
   "ocaml" {>= "4.14"}
   "dune" {>= "3.0" & >= "3.0"}
@@ -29,4 +29,4 @@ build: [
     "@doc" {with-doc}
   ]
 ]
-dev-repo: "git+https://github.com/darllang/darl.git"
+dev-repo: "git+https://github.com/darl-project/darl.git"

@@ -21,4 +21,4 @@ try {
 }
 ```
 
-`DarlException.diagnostics` holds each diagnostic with its code, message, notes, and labels, each label with its file, line, and column. The options `schemaText`, `bindings`, `env`, `template`, and `onWarning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+`DarlException.diagnostics` holds each diagnostic with its code, message, notes, and labels, each label with its file, line, and column. The options `schemaText`, `bindings`, `env`, `template`, and `onWarning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

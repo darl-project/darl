@@ -6,7 +6,7 @@
   "homepage": "https://darl-lang.org",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/darllang/darl.git",
+    "url": "git+https://github.com/darl-project/darl.git",
     "directory": "bindings/js"
   },
   "type": "commonjs",

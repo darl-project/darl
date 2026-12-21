@@ -2,7 +2,7 @@ rockspec_format = "3.0"
 package = "darl"
 version = "0.2.0-1"
 source = {
-  url = "git+https://github.com/darllang/darl.git",
+  url = "git+https://github.com/darl-project/darl.git",
   dir = "darl/bindings/lua",
 }
 description = {

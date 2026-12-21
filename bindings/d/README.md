@@ -26,4 +26,4 @@ catch (DarlException refused)
 }
 ```
 
-`loadText` loads a configuration held as text, `libraryVersion` gives the library's version, and the `Options` fields `schema`, `schemaText`, `schemaName`, `bindings`, `env`, `template_`, and `onWarning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+`loadText` loads a configuration held as text, `libraryVersion` gives the library's version, and the `Options` fields `schema`, `schemaText`, `schemaName`, `bindings`, `env`, `template_`, and `onWarning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

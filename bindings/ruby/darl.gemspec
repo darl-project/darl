@@ -11,5 +11,5 @@ Gem::Specification.new do |spec|
   spec.files = ["lib/darl.rb", "README.md"]
   spec.required_ruby_version = ">= 3.0"
   spec.add_dependency "fiddle", "~> 1.1"
-  spec.metadata = { "source_code_uri" => "https://github.com/darllang/darl" }
+  spec.metadata = { "source_code_uri" => "https://github.com/darl-project/darl" }
 end

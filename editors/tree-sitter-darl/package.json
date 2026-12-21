@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "description": "Darl grammar for tree-sitter",
   "license": "MIT OR Apache-2.0",
-  "repository": "github:darllang/darl",
+  "repository": "github:darl-project/darl",
   "keywords": [
     "tree-sitter",
     "parser",

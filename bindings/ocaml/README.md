@@ -23,4 +23,4 @@ let () =
 
 `Darl.load_text ~format:"json" ~schema_text:schema text` loads a configuration held as text. To decode into your own type, derive it with `ppx_yojson_conv` and map the result: `Result.map config_of_yojson`.
 
-Both functions also take `~bindings`, `~env`, `~template`, and `~on_warning`, which match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+Both functions also take `~bindings`, `~env`, `~template`, and `~on_warning`, which match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

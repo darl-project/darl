@@ -5,7 +5,7 @@
     "license": ["MIT", "Apache-2.0"],
     "homepage": "https://darl-lang.org",
     "support": {
-        "source": "https://github.com/darllang/darl"
+        "source": "https://github.com/darl-project/darl"
     },
     "require": {
         "php": ">=8.2",

@@ -7,7 +7,7 @@ Description: Loads configurations written in Darl, JSON, TOML, YAML, or KDL,
     defaults filled in. Calls the darl C library, the same Rust code as the
     darl command, so it reports the same diagnostics.
 License: MIT + file LICENSE | Apache License 2.0
-URL: https://github.com/darllang/darl
+URL: https://github.com/darl-project/darl
 Encoding: UTF-8
 SystemRequirements: libdarl, the darl C library
 Imports: jsonlite

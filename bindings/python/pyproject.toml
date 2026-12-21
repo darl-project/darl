@@ -17,7 +17,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://darl-lang.org"
-Source = "https://github.com/darllang/darl"
+Source = "https://github.com/darl-project/darl"
 
 [tool.maturin]
 manifest-path = "../../crates/bindings/python/Cargo.toml"

@@ -15,7 +15,7 @@
     <Description>Load and check Darl, JSON, TOML, YAML, and KDL configurations against Darl schemas</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://darl-lang.org</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/darllang/darl</RepositoryUrl>
+    <RepositoryUrl>https://github.com/darl-project/darl</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 

@@ -28,4 +28,4 @@ catch (DarlException error)
 }
 ```
 
-Types decode with System.Text.Json, matching keys to properties without regard to case. `DarlOptions` also takes `Bindings`, `Env`, `Template`, and `OnWarning`, which match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+Types decode with System.Text.Json, matching keys to properties without regard to case. `DarlOptions` also takes `Bindings`, `Env`, `Template`, and `OnWarning`, which match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

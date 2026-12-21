@@ -19,4 +19,4 @@ Darl.load_text('{"port": 80}', format: "json", schema_text: schema) { |warning| 
 
 `Darl::Error#diagnostics` holds each diagnostic as a hash.
 
-A schema can be a path or text, `${NAME}` holes fill from bindings you pass, and every diagnostic carries its code, message, file, line, and column. See [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result) for every option.
+A schema can be a path or text, `${NAME}` holes fill from bindings you pass, and every diagnostic carries its code, message, file, line, and column. See [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result) for every option.

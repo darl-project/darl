@@ -31,4 +31,4 @@ Importing `@darllang/darl/web` fetches the WebAssembly beside it, so `load` is r
 
 Darl runs as WebAssembly, which reads no files: `loadFile` reads the configuration and the schema for it, but a `#:schema` line or a schema's imports cannot be followed, so pass the schema explicitly.
 
-A schema can be a path or text, `${NAME}` holes fill from bindings you pass, and every diagnostic carries its code, message, file, line, and column. See [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result) for every option.
+A schema can be a path or text, `${NAME}` holes fill from bindings you pass, and every diagnostic carries its code, message, file, line, and column. See [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result) for every option.

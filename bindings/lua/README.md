@@ -19,4 +19,4 @@ if not config then
 end
 ```
 
-A refused configuration returns `nil` and an error table holding `message` and `diagnostics`. `darl.load_text` loads a configuration held as text, and the options `format`, `name`, `schema_text`, `schema_name`, `bindings`, `env`, `template`, and `on_warning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result). Use `darl.null` for a JSON `null` in bindings.
+A refused configuration returns `nil` and an error table holding `message` and `diagnostics`. `darl.load_text` loads a configuration held as text, and the options `format`, `name`, `schema_text`, `schema_name`, `bindings`, `env`, `template`, and `on_warning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result). Use `darl.null` for a JSON `null` in bindings.

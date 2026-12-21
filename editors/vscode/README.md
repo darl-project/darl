@@ -1,6 +1,6 @@
 # Darl for VS Code
 
-Highlighting for Darl files, and, through the `darl lsp` language server, checks as you type, hover, completion, and formatting for Darl files and the JSON, TOML, and YAML files a Darl schema checks. The [project README](https://github.com/darllang/darl#readme) describes the language.
+Highlighting for Darl files, and, through the `darl lsp` language server, checks as you type, hover, completion, and formatting for Darl files and the JSON, TOML, and YAML files a Darl schema checks. The [project README](https://github.com/darl-project/darl#readme) describes the language.
 
 ## Setup
 

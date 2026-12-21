@@ -7,7 +7,7 @@ description:
   them against a Darl schema, and returns them as aeson values with
   defaults filled in, through the darl C library.
 
-homepage:      https://github.com/darllang/darl
+homepage:      https://github.com/darl-project/darl
 license:       MIT OR Apache-2.0
 category:      Configuration
 build-type:    Simple

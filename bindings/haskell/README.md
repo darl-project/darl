@@ -21,4 +21,4 @@ main = do
     Left refused -> mapM_ (print . diagnosticCode) (errorDiagnostics refused)
 ```
 
-`loadText` loads a configuration held as text, `loadFileAs` and `loadTextAs` decode it with its `FromJSON` instance, and the `Options` fields `schema`, `bindings`, `env`, `template`, `textFormat`, `textName`, and `onWarning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+`loadText` loads a configuration held as text, `loadFileAs` and `loadTextAs` decode it with its `FromJSON` instance, and the `Options` fields `schema`, `bindings`, `env`, `template`, `textFormat`, `textName`, and `onWarning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

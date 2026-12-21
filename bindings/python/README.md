@@ -23,4 +23,4 @@ except darl.DarlError as error:
 
 Warnings are issued as `darl.DarlWarning` through Python's `warnings` module.
 
-A schema can be a path or text, `${NAME}` holes fill from bindings you pass, and every diagnostic carries its code, message, file, line, and column. See [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result) for every option.
+A schema can be a path or text, `${NAME}` holes fill from bindings you pass, and every diagnostic carries its code, message, file, line, and column. See [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result) for every option.

@@ -8,7 +8,7 @@ This guide takes you from installing Darl to checking real configuration files. 
 cargo install darl
 ```
 
-This installs the `darl` command; `cargo install --git https://github.com/darllang/darl darl` builds the latest source instead.
+This installs the `darl` command; `cargo install --git https://github.com/darl-project/darl darl` builds the latest source instead.
 
 ## Write a schema
 

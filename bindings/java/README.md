@@ -33,4 +33,4 @@ try {
 }
 ```
 
-Classes decode with Jackson, and keys the class does not name are skipped. `DarlOptions` also takes `bindings`, `env`, `template`, and `onWarning`, which match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+Classes decode with Jackson, and keys the class does not name are skipped. `DarlOptions` also takes `bindings`, `env`, `template`, and `onWarning`, which match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

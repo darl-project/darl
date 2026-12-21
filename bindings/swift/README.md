@@ -3,7 +3,7 @@
 Load configurations written in Darl, JSON, TOML, YAML, or KDL, check them against a [Darl](https://darl-lang.org) schema, and get them back as dictionaries or as your own `Decodable` types with defaults filled in. The package calls `libdarl` directly from Swift, the same Rust code as `darl check-config`, so it reports the same diagnostics.
 
 ```swift
-.package(url: "https://github.com/darllang/darl", from: "0.2.0")
+.package(url: "https://github.com/darl-project/darl", from: "0.2.0")
 ```
 
 SwiftPM reads a package only from its repository's root, so the manifest is `Package.swift` at the top of the darl repository. Build with `libdarl` where the linker finds it, such as `swift build -Xlinker -L/path/to/lib`.
@@ -28,4 +28,4 @@ do {
 }
 ```
 
-`Darl.Options` also takes `bindings`, `env`, `template`, and `onWarning`, which match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result). A binding is a literal: `["PORT": 8080, "HOST": "example.com"]`.
+`Darl.Options` also takes `bindings`, `env`, `template`, and `onWarning`, which match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result). A binding is a literal: `["PORT": 8080, "HOST": "example.com"]`.

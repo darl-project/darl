@@ -23,4 +23,4 @@ try {
 }
 ```
 
-`DarlException::getDiagnostics()` holds each diagnostic as a `Darl\Diagnostic`, with its labels as `Darl\Label` objects. The named arguments `schemaText`, `schemaName`, `bindings`, `env`, `template`, and `onWarning` match the request fields in [the request and the result](https://github.com/darllang/darl/blob/main/bindings/README.md#the-request-and-the-result).
+`DarlException::getDiagnostics()` holds each diagnostic as a `Darl\Diagnostic`, with its labels as `Darl\Label` objects. The named arguments `schemaText`, `schemaName`, `bindings`, `env`, `template`, and `onWarning` match the request fields in [the request and the result](https://github.com/darl-project/darl/blob/main/bindings/README.md#the-request-and-the-result).

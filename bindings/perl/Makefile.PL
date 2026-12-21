@@ -21,8 +21,8 @@ WriteMakefile(
         resources   => {
             repository => {
                 type => 'git',
-                url  => 'https://github.com/darllang/darl.git',
-                web  => 'https://github.com/darllang/darl',
+                url  => 'https://github.com/darl-project/darl.git',
+                web  => 'https://github.com/darl-project/darl',
             },
         },
     },
