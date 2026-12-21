@@ -30,7 +30,6 @@ Words a user defines should look and work like the ones the language provides.
 - [x] `@metadata { ... }` on fields and declared types: a description, title, examples, and deprecation that checking never reads, checked against a built-in metadata schema, shown on hover, and written into JSON Schema.
 - [x] `darl lsp`: a language server with diagnostics, hover, completion, go to definition, quick fixes, and formatting, reading open schemas from the editor.
 - [x] Editor packages: a tree-sitter grammar and a VS Code extension.
-- [ ] Decide a deferred constraint by trying every value when its holes allow only a few, such as an enum or a narrow integer range: `8 % v1 == 0` with `v1` in `1..=64` is then decided here rather than deferred to a prover.
 - [ ] Prebuilt `darl` binaries for each release, so editors and CI need no Rust toolchain.
 
 ## Project
