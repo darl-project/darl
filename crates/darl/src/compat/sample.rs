@@ -5,8 +5,8 @@
 use darl::schema::{BuiltinType, ExprKind, RecordType, Schema, TypeExpr, TypeKind};
 use darl::sema::{Measure, Number, Range, range_of};
 use darl::value::{
-    Annotated, BigInt, Decimal, Format, Member, Object, Provenance, Quantity, RuleId, SourceId,
-    Span, TypedKind, Value, ValueKind, is_bare_key,
+    Annotated, BigInt, Decimal, Duration, Format, Member, Object, Provenance, Quantity, RuleId,
+    Size, SourceId, Span, TypedKind, Value, ValueKind, is_bare_key,
 };
 
 // ========================================================================
@@ -17,24 +17,6 @@ use darl::value::{
 const MAX_DEPTH: usize = 32;
 /// A sample is written as Darl, rule N1.
 const SAMPLE_RULE: RuleId = RuleId::new(Format::Darl, 1);
-/// Duration units by nanoseconds, largest first, for writing samples.
-const DURATION_UNITS: [(&str, u64); 7] = [
-    ("d", 86_400_000_000_000),
-    ("h", 3_600_000_000_000),
-    ("m", 60_000_000_000),
-    ("s", 1_000_000_000),
-    ("ms", 1_000_000),
-    ("us", 1_000),
-    ("ns", 1),
-];
-/// Size units by bytes, largest first, for writing samples.
-const SIZE_UNITS: [(&str, u64); 5] = [
-    ("TiB", 1 << 40),
-    ("GiB", 1 << 30),
-    ("MiB", 1 << 20),
-    ("KiB", 1 << 10),
-    ("B", 1),
-];
 
 /// Text each typed kind's grammar reads, for a sample of that kind.
 const TYPED_SAMPLES: [(TypedKind, &str); 10] = [
@@ -118,18 +100,12 @@ impl<'a> Sampler<'a> {
             },
             Measure::Bytes | Measure::Nanos => {
                 let count = number.as_integer().filter(|count| *count >= BigInt::ZERO)?;
-                let count: u64 = count.to_string().parse().ok()?;
-                let units = if measure == Measure::Nanos {
-                    &DURATION_UNITS[..]
+                let count: u128 = count.to_string().parse().ok()?;
+                let text = if measure == Measure::Nanos {
+                    Duration::from_nanos(count)?.to_string()
                 } else {
-                    &SIZE_UNITS[..]
+                    Size::from_bytes(count)?.to_string()
                 };
-                // The largest unit that writes the count exactly; zero takes the smallest.
-                let (suffix, per_unit) = units
-                    .iter()
-                    .find(|(_, per_unit)| count != 0 && count.is_multiple_of(*per_unit))
-                    .or(units.last())?;
-                let text = format!("{}{suffix}", count / per_unit);
                 ValueKind::Quantity(text.parse::<Quantity>().ok()?)
             }
         };

@@ -93,6 +93,18 @@ impl Duration {
     pub fn as_nanos(&self) -> u128 {
         u128::from(self.amount) * self.unit.nanos()
     }
+
+    /// `nanos` in the largest unit that writes it exactly, such as `2m`
+    /// for 120 seconds; zero is `0ns`. `None` past what a literal holds.
+    pub fn from_nanos(nanos: u128) -> Option<Self> {
+        let unit = DurationUnit::ALL
+            .into_iter()
+            .filter(|unit| nanos != 0 && nanos.is_multiple_of(unit.nanos()))
+            .max_by_key(|unit| unit.nanos())
+            .unwrap_or(DurationUnit::Nanoseconds);
+        let amount = u64::try_from(nanos / unit.nanos()).ok()?;
+        Some(Self::new(amount, unit))
+    }
 }
 
 impl Display for Duration {
@@ -230,6 +242,18 @@ impl Size {
     pub fn as_bytes(&self) -> u128 {
         u128::from(self.amount) * self.unit.bytes()
     }
+
+    /// `bytes` in the largest binary unit that writes it exactly, such as
+    /// `512MiB`; zero is `0B`. `None` past what a literal holds.
+    pub fn from_bytes(bytes: u128) -> Option<Self> {
+        let unit = SizeUnit::BINARY
+            .into_iter()
+            .filter(|unit| bytes != 0 && bytes.is_multiple_of(unit.bytes()))
+            .max_by_key(|unit| unit.bytes())
+            .unwrap_or(SizeUnit::Bytes);
+        let amount = u64::try_from(bytes / unit.bytes()).ok()?;
+        Some(Self::new(amount, unit))
+    }
 }
 
 impl Display for Size {
@@ -255,6 +279,14 @@ impl FromStr for Size {
 // ========================================================================
 
 impl SizeUnit {
+    /// The binary multiples, which a size is written in when no unit was.
+    const BINARY: [Self; 5] = [
+        Self::Bytes,
+        Self::Gibibytes,
+        Self::Kibibytes,
+        Self::Mebibytes,
+        Self::Tebibytes,
+    ];
     const ALL: [Self; 9] = [
         Self::Bytes,
         Self::Gibibytes,
@@ -350,6 +382,22 @@ mod tests {
             "4GiB".parse::<Size>().unwrap().as_bytes(),
             4 * 1_024 * 1_024 * 1_024
         );
+    }
+
+    /// The largest exact unit, not merely the largest: 90s is not a whole
+    /// number of minutes.
+    #[test]
+    fn test_from_nanos_and_from_bytes_pick_the_largest_exact_unit() {
+        let duration = |nanos| Duration::from_nanos(nanos).map(|d| d.to_string());
+        assert_eq!(duration(120_000_000_000).as_deref(), Some("2m"));
+        assert_eq!(duration(90_000_000_000).as_deref(), Some("90s"));
+        assert_eq!(duration(120_000_000_001).as_deref(), Some("120000000001ns"));
+        assert_eq!(duration(0).as_deref(), Some("0ns"));
+        assert_eq!(duration(u128::MAX), None);
+        let size = |bytes| Size::from_bytes(bytes).map(|s| s.to_string());
+        assert_eq!(size(512 << 20).as_deref(), Some("512MiB"));
+        assert_eq!(size(1_000).as_deref(), Some("1000B"));
+        assert_eq!(size(0).as_deref(), Some("0B"));
     }
 
     #[test]
